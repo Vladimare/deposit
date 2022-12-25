@@ -1,0 +1,37 @@
+extends layout
+
+block content
+  h1= title
+  form(id="add-entry-form")
+    table
+      tr
+        td Name:
+        td
+          input(type="text", name="name")
+      tr
+        td Login:
+        td
+          input(type="text", name="login")
+      tr
+        td Password:
+        td
+          input(type="password", name="password")
+      tr
+        td URL:
+        td
+          input(type="text", name="url")
+      tr
+        td
+          button(type="submit") Add
+  hr
+  form(id="search-form")
+    input(type="text", name="query")
+    button(type="submit") Search
+  table(id="entries")
+    thead
+      tr
+        th Name
+        th Login
+        th URL
+        th Actions
+    tbody

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Password Manager</title>
+    <link rel="stylesheet" href="/index.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Password Manager</h1>
+    </header>
+    <main>
+      <form id="add-entry-form">
+        <label for="name">Name:</label>
+        <input type="text" id="name" required />
+        <br />
+        <label for="login">Login:</label>
+        <input type="text" id="login" required />
+        <br />
+        <label for="password">Password:</label>
+        <input type="password" id="password" required />
+        <br />
+        <label for="url">URL:</label>
+        <input type="text" id="url" />
+        <br />
+        <button type="submit">Add Entry</button>
+      </form>
+      <hr />
+      <form id="search-form">
+        <label for="query">Search:</label>
+        <input type="text" id="query" />
+        <button type="submit">Search</button>
+      </form>
+      <hr />
+      <table id="entries">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Login</th>
+            <th>URL</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </main>
+    <script src="/index.js"></script>
+  </body>
+</html>
