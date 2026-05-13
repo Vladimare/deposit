@@ -99,9 +99,12 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // Re-fetch status so the server can refresh the xsrf-token cookie for the
-    // newly authenticated session before making further API calls.
-    await fetch('/api/auth/status');
+    // Do NOT re-fetch /api/auth/status here. Doing so can create a new
+    // unauthenticated session if the browser hasn't sent the login session's
+    // connect.sid back yet, which would then overwrite the authenticated cookie
+    // and cause the next API request to return 401.
+    // The xsrf-token cookie is already up-to-date from the login POST response
+    // (ensureCsrfToken runs on every /api request including this one).
     masterPasswordInput.value = '';
     showAppScreen();
     await loadEntries();
