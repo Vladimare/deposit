@@ -99,15 +99,13 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // Do NOT re-fetch /api/auth/status here. Doing so can create a new
-    // unauthenticated session if the browser hasn't sent the login session's
-    // connect.sid back yet, which would then overwrite the authenticated cookie
-    // and cause the next API request to return 401.
-    // The xsrf-token cookie is already up-to-date from the login POST response
-    // (ensureCsrfToken runs on every /api request including this one).
-    masterPasswordInput.value = '';
-    showAppScreen();
-    await loadEntries();
+    // Navigate to '/' instead of calling loadEntries() directly.
+    // A page navigation is guaranteed to commit the new connect.sid
+    // cookie from this response before making any further requests,
+    // eliminating the race condition where Chrome dispatches the next
+    // fetch before the Set-Cookie header is fully processed.
+    // init() will detect the authenticated session and load entries.
+    window.location.href = '/';
   } else {
     const { error } = await res.json();
     loginError.textContent = error || 'Invalid password';
