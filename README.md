@@ -1,48 +1,68 @@
-# deposit
+# Deposit — Personal Password Manager
 
-A secure password storing application.
+A lightweight, self-hosted web-based password manager written in TypeScript. Designed to run in a container on a VPS or any cloud environment.
 
 ## Features
 
-- Encrypt and decrypt entries with sha-256
-- Store entries in a file using a light weight key-value storage
-- Search entries by name, login, or url
-- Add, edit, delete, and view entries through a web interface
+- **Password-only authentication** — no username required; one master password protects the vault
+- **AES-256-GCM encryption** — all passwords and notes are encrypted at rest using AES-256-GCM; only decrypted in-memory after authentication
+- **File-based storage** — no database needed; the vault is a single JSON file
+- **Clean web UI** — modern single-page app; works in any browser
+- **Copy to clipboard** — one-click copy for login and password
+- **Full CRUD** — add, view, edit, and delete password entries
+- **Search** — instant client-side filtering by name, URL, login, or notes
+- **Container-ready** — Dockerfile and docker-compose included
 
-## Prerequisites
-
-- [Node.js](https://nodejs.org/)
-
-## Installation
-
-1. Clone the repository
+## Quick Start (Docker)
 
 ```bash
+# 1. Clone
 git clone https://github.com/Vladimare/deposit.git
+cd deposit
+
+# 2. Edit docker-compose.yml and set SESSION_SECRET to a long random string.
+#    Optionally set MASTER_PASSWORD to pre-initialize the vault.
+
+# 3. Run
+docker compose up -d
+
+# 4. Open http://localhost:3000 in your browser.
+#    On first visit, the password you enter becomes your master password.
 ```
 
-2. Install the dependencies
+## Quick Start (Node.js)
 
 ```bash
 npm install
+npm run build
+SESSION_SECRET=change-me MASTER_PASSWORD=your-password npm start
 ```
 
-3. Start the server
+Open `http://localhost:3000` in your browser.
+
+## Environment Variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SESSION_SECRET` | **Yes** (in production) | insecure default | Secret for signing session cookies. Use a long random string. |
+| `MASTER_PASSWORD` | No | — | Pre-initialize the vault on first run. If not set, the first password entered in the UI becomes the master password. |
+| `PORT` | No | `3000` | Port to listen on. |
+| `DATA_FILE` | No | `./data/vault.json` | Path to the vault file. |
+
+## How It Works
+
+1. On first run the vault is initialised with the master password. A random PBKDF2 salt is generated to derive an AES-256 key from the password. A separate salt + hash is stored for login verification.
+2. When you log in, the server verifies the password using a constant-time PBKDF2 hash comparison, then stores the derived AES-256 key in your server-side session.
+3. All password and notes fields are encrypted with AES-256-GCM (unique IV per entry). Only the encryption key travels to the server; the plaintext never touches disk.
+4. Sessions expire after 8 hours. Clicking **Lock** destroys the session immediately.
+
+## Development
 
 ```bash
-npm start
-```
-
-4. Open the web interface in a browser
-
-```bash
-http://localhost:3000
+npm install
+npm run dev   # ts-node-dev with hot reload
 ```
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- [OpenAI](https://openai.com/) for the Assistant to help with this README.
+MIT — see [LICENSE](LICENSE).

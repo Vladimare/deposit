@@ -1,0 +1,19 @@
+services:
+  deposit:
+    build: .
+    container_name: deposit
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - deposit-data:/app/data
+    environment:
+      # Set a long random string to sign session cookies
+      SESSION_SECRET: "change-me-to-a-long-random-secret"
+      # Optional: set MASTER_PASSWORD to initialize the vault automatically on first run.
+      # If not set, the first password entered in the UI becomes the master password.
+      # MASTER_PASSWORD: "your-master-password"
+      NODE_ENV: production
+
+volumes:
+  deposit-data:

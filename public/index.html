@@ -1,50 +1,135 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Password Manager</title>
-    <link rel="stylesheet" href="index.css" />
+    <title>Deposit — Password Manager</title>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header>
-      <h1>Password Manager</h1>
-    </header>
-    <main>
-      <form id="add-entry-form">
-        <label for="name">Name:</label>
-        <input type="text" id="name" required />
-        <br />
-        <label for="login">Login:</label>
-        <input type="text" id="login" required />
-        <br />
-        <label for="password">Password:</label>
-        <input type="password" id="password" required />
-        <br />
-        <label for="url">URL:</label>
-        <input type="text" id="url" />
-        <br />
-        <button type="submit">Add Entry</button>
-      </form>
-      <hr />
-      <form id="search-form">
-        <label for="query">Search:</label>
-        <input type="text" id="query" />
-        <button type="submit">Search</button>
-      </form>
-      <hr />
-      <table id="entries">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Login</th>
-            <th>URL</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </main>
-    <script src="index.js"></script>
+    <!-- Login overlay -->
+    <div id="login-screen" class="screen">
+      <div class="card login-card">
+        <h1>🔐 Deposit</h1>
+        <p class="subtitle" id="login-subtitle">Enter your master password</p>
+        <form id="login-form">
+          <div class="field">
+            <label for="master-password">Master Password</label>
+            <input
+              type="password"
+              id="master-password"
+              autocomplete="current-password"
+              placeholder="Master password"
+              required
+              autofocus
+            />
+          </div>
+          <p class="error hidden" id="login-error"></p>
+          <button type="submit" class="btn btn-primary btn-full">Unlock</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main app -->
+    <div id="app-screen" class="screen hidden">
+      <header class="app-header">
+        <h1>🔐 Deposit</h1>
+        <div class="header-actions">
+          <button class="btn btn-sm btn-secondary" id="add-btn">+ Add Entry</button>
+          <button class="btn btn-sm btn-ghost" id="logout-btn">Lock</button>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <!-- Search bar -->
+        <div class="search-bar">
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Search entries…"
+            autocomplete="off"
+          />
+        </div>
+
+        <!-- Entries list -->
+        <div id="entries-list" class="entries-list">
+          <p class="empty-state hidden" id="empty-state">No entries yet. Click <strong>+ Add Entry</strong> to get started.</p>
+        </div>
+      </main>
+    </div>
+
+    <!-- Add / Edit Modal -->
+    <div id="entry-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title">Add Entry</h2>
+          <button class="btn-icon" id="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <form id="entry-form">
+          <input type="hidden" id="entry-id" />
+          <div class="field">
+            <label for="entry-name">Name <span class="required">*</span></label>
+            <input type="text" id="entry-name" placeholder="e.g. GitHub" required />
+          </div>
+          <div class="field">
+            <label for="entry-url">URL</label>
+            <input type="url" id="entry-url" placeholder="https://github.com" />
+          </div>
+          <div class="field">
+            <label for="entry-login">Login / Email</label>
+            <input type="text" id="entry-login" placeholder="user@example.com" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="entry-password">Password <span class="required">*</span></label>
+            <div class="password-input-wrap">
+              <input type="password" id="entry-password" placeholder="Password" autocomplete="new-password" required />
+              <button type="button" class="btn-icon" id="toggle-password" title="Show/hide password">👁</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="entry-notes">Notes</label>
+            <textarea id="entry-notes" placeholder="Additional notes…" rows="3"></textarea>
+          </div>
+          <p class="error hidden" id="entry-error"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="modal-save">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- View Entry Modal -->
+    <div id="view-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="view-title">Entry</h2>
+          <button class="btn-icon" id="view-close" aria-label="Close">&times;</button>
+        </div>
+        <dl class="entry-detail">
+          <dt>Name</dt><dd id="view-name"></dd>
+          <dt>URL</dt><dd id="view-url"></dd>
+          <dt>Login</dt>
+          <dd id="view-login-wrap">
+            <span id="view-login"></span>
+            <button class="btn-copy" data-target="view-login" title="Copy">Copy</button>
+          </dd>
+          <dt>Password</dt>
+          <dd>
+            <span id="view-password" class="hidden-password">••••••••</span>
+            <button class="btn-icon" id="view-toggle-password" title="Show/hide">👁</button>
+            <button class="btn-copy" data-target="view-password-actual" title="Copy">Copy</button>
+            <span id="view-password-actual" class="sr-only"></span>
+          </dd>
+          <dt>Notes</dt><dd id="view-notes" class="notes"></dd>
+        </dl>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="view-edit-btn">Edit</button>
+          <button class="btn btn-danger" id="view-delete-btn">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
   </body>
 </html>

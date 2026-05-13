@@ -1,0 +1,341 @@
+/* ── State ── */
+let allEntries = [];
+let viewingEntry = null;
+let csrfToken = '';
+
+/* ── DOM refs ── */
+const loginScreen = document.getElementById('login-screen');
+const appScreen = document.getElementById('app-screen');
+const loginForm = document.getElementById('login-form');
+const loginError = document.getElementById('login-error');
+const loginSubtitle = document.getElementById('login-subtitle');
+const masterPasswordInput = document.getElementById('master-password');
+
+const searchInput = document.getElementById('search-input');
+const entriesList = document.getElementById('entries-list');
+const emptyState = document.getElementById('empty-state');
+
+const addBtn = document.getElementById('add-btn');
+const logoutBtn = document.getElementById('logout-btn');
+
+const entryModal = document.getElementById('entry-modal');
+const entryForm = document.getElementById('entry-form');
+const modalTitle = document.getElementById('modal-title');
+const modalClose = document.getElementById('modal-close');
+const modalCancel = document.getElementById('modal-cancel');
+const entryError = document.getElementById('entry-error');
+const togglePassword = document.getElementById('toggle-password');
+const entryPasswordInput = document.getElementById('entry-password');
+
+const viewModal = document.getElementById('view-modal');
+const viewClose = document.getElementById('view-close');
+const viewTitle = document.getElementById('view-title');
+const viewEditBtn = document.getElementById('view-edit-btn');
+const viewDeleteBtn = document.getElementById('view-delete-btn');
+const viewTogglePassword = document.getElementById('view-toggle-password');
+
+/* ── API helpers ── */
+async function apiFetch(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (options.method && options.method !== 'GET') {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401) {
+    showLoginScreen();
+    return null;
+  }
+  return res;
+}
+
+/* ── Init ── */
+async function init() {
+  const res = await fetch('/api/auth/status');
+  const { authenticated, initialized, csrfToken: token } = await res.json();
+  if (token) csrfToken = token;
+
+  if (!initialized) {
+    loginSubtitle.textContent = 'Choose a master password to protect your vault';
+  }
+
+  if (authenticated) {
+    showAppScreen();
+    await loadEntries();
+  } else {
+    showLoginScreen();
+  }
+}
+
+/* ── Screen helpers ── */
+function showLoginScreen() {
+  loginScreen.classList.remove('hidden');
+  appScreen.classList.add('hidden');
+}
+
+function showAppScreen() {
+  loginScreen.classList.add('hidden');
+  appScreen.classList.remove('hidden');
+}
+
+/* ── Login ── */
+loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginError.classList.add('hidden');
+  const password = masterPasswordInput.value;
+
+  const res = await apiFetch('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  });
+
+  if (!res) return;
+
+  if (res.ok) {
+    // Refresh CSRF token after session regeneration on login
+    const statusRes = await fetch('/api/auth/status');
+    const statusData = await statusRes.json();
+    if (statusData.csrfToken) csrfToken = statusData.csrfToken;
+    masterPasswordInput.value = '';
+    showAppScreen();
+    await loadEntries();
+  } else {
+    const { error } = await res.json();
+    loginError.textContent = error || 'Invalid password';
+    loginError.classList.remove('hidden');
+    masterPasswordInput.focus();
+  }
+});
+
+/* ── Logout ── */
+logoutBtn.addEventListener('click', async () => {
+  await apiFetch('/api/auth/logout', { method: 'POST' });
+  allEntries = [];
+  showLoginScreen();
+  masterPasswordInput.focus();
+});
+
+/* ── Load & render entries ── */
+async function loadEntries() {
+  const res = await apiFetch('/api/entries');
+  if (!res) return;
+  allEntries = await res.json();
+  renderEntries(allEntries);
+}
+
+function renderEntries(entries) {
+  // Remove existing cards
+  entriesList.querySelectorAll('.entry-card').forEach((el) => el.remove());
+
+  if (entries.length === 0) {
+    emptyState.classList.remove('hidden');
+    return;
+  }
+  emptyState.classList.add('hidden');
+
+  entries.forEach((entry) => {
+    const card = document.createElement('div');
+    card.className = 'entry-card';
+    card.dataset.id = entry.id;
+
+    const initial = (entry.name || '?')[0].toUpperCase();
+    card.innerHTML = `
+      <div class="entry-icon">${escapeHtml(initial)}</div>
+      <div class="entry-info">
+        <div class="entry-name">${escapeHtml(entry.name)}</div>
+        <div class="entry-meta">${escapeHtml(entry.login || entry.url || '')}</div>
+      </div>
+      <div class="entry-actions">
+        <button class="btn-icon edit-btn" title="Edit" data-id="${entry.id}">✏️</button>
+        <button class="btn-icon delete-btn" title="Delete" data-id="${entry.id}">🗑</button>
+      </div>
+    `;
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.edit-btn')) { openEditModal(entry); return; }
+      if (e.target.closest('.delete-btn')) { confirmDelete(entry.id); return; }
+      openViewModal(entry);
+    });
+
+    entriesList.appendChild(card);
+  });
+}
+
+/* ── Search ── */
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase();
+  if (!q) { renderEntries(allEntries); return; }
+  const filtered = allEntries.filter((e) =>
+    [e.name, e.url, e.login, e.notes].some((v) => v && v.toLowerCase().includes(q))
+  );
+  renderEntries(filtered);
+});
+
+/* ── Add/Edit modal ── */
+addBtn.addEventListener('click', () => openAddModal());
+modalClose.addEventListener('click', closeEntryModal);
+modalCancel.addEventListener('click', closeEntryModal);
+entryModal.addEventListener('click', (e) => { if (e.target === entryModal) closeEntryModal(); });
+
+togglePassword.addEventListener('click', () => {
+  entryPasswordInput.type = entryPasswordInput.type === 'password' ? 'text' : 'password';
+});
+
+function openAddModal() {
+  modalTitle.textContent = 'Add Entry';
+  entryForm.reset();
+  document.getElementById('entry-id').value = '';
+  entryError.classList.add('hidden');
+  entryModal.classList.remove('hidden');
+  document.getElementById('entry-name').focus();
+}
+
+function openEditModal(entry) {
+  modalTitle.textContent = 'Edit Entry';
+  document.getElementById('entry-id').value = entry.id;
+  document.getElementById('entry-name').value = entry.name || '';
+  document.getElementById('entry-url').value = entry.url || '';
+  document.getElementById('entry-login').value = entry.login || '';
+  document.getElementById('entry-password').value = entry.password || '';
+  document.getElementById('entry-notes').value = entry.notes || '';
+  entryError.classList.add('hidden');
+  closeViewModal();
+  entryModal.classList.remove('hidden');
+  document.getElementById('entry-name').focus();
+}
+
+function closeEntryModal() {
+  entryModal.classList.add('hidden');
+  entryForm.reset();
+}
+
+entryForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  entryError.classList.add('hidden');
+
+  const id = document.getElementById('entry-id').value;
+  const payload = {
+    name: document.getElementById('entry-name').value.trim(),
+    url: document.getElementById('entry-url').value.trim(),
+    login: document.getElementById('entry-login').value.trim(),
+    password: document.getElementById('entry-password').value,
+    notes: document.getElementById('entry-notes').value.trim(),
+  };
+
+  let res;
+  if (id) {
+    res = await apiFetch(`/api/entries/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  } else {
+    res = await apiFetch('/api/entries', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  if (!res) return;
+
+  if (res.ok) {
+    closeEntryModal();
+    await loadEntries();
+  } else {
+    const { error } = await res.json();
+    entryError.textContent = error || 'Failed to save entry';
+    entryError.classList.remove('hidden');
+  }
+});
+
+/* ── View modal ── */
+viewClose.addEventListener('click', closeViewModal);
+viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeViewModal(); });
+
+function openViewModal(entry) {
+  viewingEntry = entry;
+  viewTitle.textContent = entry.name;
+  document.getElementById('view-name').textContent = entry.name;
+
+  const urlEl = document.getElementById('view-url');
+  if (entry.url) {
+    urlEl.innerHTML = `<a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.url)}</a>`;
+  } else {
+    urlEl.textContent = '—';
+  }
+
+  document.getElementById('view-login').textContent = entry.login || '—';
+  document.getElementById('view-password').textContent = '••••••••';
+  document.getElementById('view-password').classList.add('hidden-password');
+  document.getElementById('view-password-actual').textContent = entry.password;
+  document.getElementById('view-notes').textContent = entry.notes || '—';
+
+  viewModal.classList.remove('hidden');
+}
+
+function closeViewModal() {
+  viewModal.classList.add('hidden');
+  viewingEntry = null;
+}
+
+viewTogglePassword.addEventListener('click', () => {
+  const el = document.getElementById('view-password');
+  const actual = document.getElementById('view-password-actual').textContent;
+  if (el.classList.contains('hidden-password')) {
+    el.classList.remove('hidden-password');
+    el.textContent = actual;
+  } else {
+    el.classList.add('hidden-password');
+    el.textContent = '••••••••';
+  }
+});
+
+viewEditBtn.addEventListener('click', () => {
+  if (viewingEntry) openEditModal(viewingEntry);
+});
+
+viewDeleteBtn.addEventListener('click', () => {
+  if (viewingEntry) confirmDelete(viewingEntry.id);
+});
+
+/* ── Copy buttons ── */
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.btn-copy');
+  if (!btn) return;
+  const targetId = btn.dataset.target;
+  const el = document.getElementById(targetId);
+  const text = el ? el.textContent : '';
+  if (!text || text === '—') return;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+  } catch {
+    btn.textContent = 'Error';
+  }
+});
+
+/* ── Delete ── */
+async function confirmDelete(id) {
+  if (!confirm('Delete this entry? This cannot be undone.')) return;
+  const res = await apiFetch(`/api/entries/${id}`, { method: 'DELETE' });
+  if (res && res.ok) {
+    closeViewModal();
+    await loadEntries();
+  }
+}
+
+/* ── Keyboard shortcuts ── */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!entryModal.classList.contains('hidden')) { closeEntryModal(); return; }
+    if (!viewModal.classList.contains('hidden')) { closeViewModal(); return; }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault();
+    if (!appScreen.classList.contains('hidden')) searchInput.focus();
+  }
+});
+
+/* ── Helpers ── */
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+/* ── Start ── */
+init();
