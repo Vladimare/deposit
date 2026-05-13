@@ -1,0 +1,261 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  # ── Unit & integration tests (Node.js) ────────────────────────────────────
+  unit-tests:
+    name: Unit & Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build TypeScript
+        run: npm run build
+
+      - name: Run tests
+        run: npm test
+
+  # ── Container end-to-end tests (Docker + curl) ───────────────────────────
+  e2e-container:
+    name: Container E2E Tests
+    runs-on: ubuntu-latest
+
+    env:
+      MASTER_PASSWORD: "ci-master-password-123!"
+      SESSION_SECRET: "ci-session-secret-change-me"
+      APP_PORT: "3000"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t deposit:ci .
+
+      - name: Start container
+        run: |
+          docker run -d \
+            --name deposit-ci \
+            -p "${APP_PORT}:3000" \
+            -e MASTER_PASSWORD="${MASTER_PASSWORD}" \
+            -e SESSION_SECRET="${SESSION_SECRET}" \
+            deposit:ci
+
+      - name: Wait for container to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf "http://localhost:${APP_PORT}/api/auth/status" > /dev/null; then
+              echo "Container is up after ${i}s"
+              break
+            fi
+            echo "Waiting... attempt ${i}/30"
+            sleep 1
+          done
+
+      - name: E2E - auth status before login
+        run: |
+          RESPONSE=$(curl -sf "http://localhost:${APP_PORT}/api/auth/status")
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d['initialized'] == True,  'vault should be initialized via MASTER_PASSWORD env'
+          assert d['authenticated'] == False, 'should not be authenticated yet'
+          assert isinstance(d['csrfToken'], str), 'csrfToken should be present'
+          print('PASS: auth status before login')
+          "
+
+      - name: E2E - login with wrong password returns 401
+        run: |
+          # Get CSRF token
+          STATUS=$(curl -sf -c /tmp/ci-cookies.txt "http://localhost:${APP_PORT}/api/auth/status")
+          CSRF=$(echo "${STATUS}" | python3 -c "import sys,json; print(json.load(sys.stdin)['csrfToken'])")
+
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            -X POST "http://localhost:${APP_PORT}/api/auth/login" \
+            -H "Content-Type: application/json" \
+            -H "X-CSRF-Token: ${CSRF}" \
+            -d '{"password":"wrong-password"}')
+
+          echo "HTTP status: ${HTTP_CODE}"
+          [ "${HTTP_CODE}" = "401" ] && echo "PASS: wrong password rejected" || (echo "FAIL: expected 401 got ${HTTP_CODE}" && exit 1)
+
+      - name: E2E - CSRF protection blocks POST without token
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X POST "http://localhost:${APP_PORT}/api/auth/login" \
+            -H "Content-Type: application/json" \
+            -d '{"password":"'"${MASTER_PASSWORD}"'"}')
+
+          echo "HTTP status: ${HTTP_CODE}"
+          [ "${HTTP_CODE}" = "403" ] && echo "PASS: CSRF protection working" || (echo "FAIL: expected 403 got ${HTTP_CODE}" && exit 1)
+
+      - name: E2E - login with correct password
+        run: |
+          # Get fresh session + CSRF token
+          STATUS=$(curl -sf -c /tmp/ci-cookies.txt "http://localhost:${APP_PORT}/api/auth/status")
+          CSRF=$(echo "${STATUS}" | python3 -c "import sys,json; print(json.load(sys.stdin)['csrfToken'])")
+
+          RESPONSE=$(curl -sf \
+            -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            -X POST "http://localhost:${APP_PORT}/api/auth/login" \
+            -H "Content-Type: application/json" \
+            -H "X-CSRF-Token: ${CSRF}" \
+            -d '{"password":"'"${MASTER_PASSWORD}"'"}')
+
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d.get('success') == True, 'login should succeed'
+          print('PASS: login successful')
+          "
+          # Persist cookies for next steps
+          echo "Cookies saved to /tmp/ci-cookies.txt"
+
+      - name: E2E - entries list is empty after login
+        run: |
+          # Refresh CSRF after login
+          STATUS=$(curl -sf -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            "http://localhost:${APP_PORT}/api/auth/status")
+          CSRF=$(echo "${STATUS}" | python3 -c "import sys,json; print(json.load(sys.stdin)['csrfToken'])")
+          echo "${CSRF}" > /tmp/ci-csrf.txt
+
+          RESPONSE=$(curl -sf -b /tmp/ci-cookies.txt \
+            "http://localhost:${APP_PORT}/api/entries")
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          entries = json.load(sys.stdin)
+          assert isinstance(entries, list), 'should return a list'
+          assert len(entries) == 0, 'no entries yet'
+          print('PASS: empty entries list')
+          "
+
+      - name: E2E - add a password entry
+        run: |
+          CSRF=$(cat /tmp/ci-csrf.txt)
+          RESPONSE=$(curl -sf \
+            -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            -X POST "http://localhost:${APP_PORT}/api/entries" \
+            -H "Content-Type: application/json" \
+            -H "X-CSRF-Token: ${CSRF}" \
+            -d '{"name":"GitHub","url":"https://github.com","login":"user@example.com","password":"mys3cr3tP@ss","notes":"Main account"}')
+
+          echo "Response: ${RESPONSE}"
+          ENTRY_ID=$(echo "${RESPONSE}" | python3 -c "import sys,json; d=json.load(sys.stdin); assert 'id' in d; print(d['id'])")
+          echo "${ENTRY_ID}" > /tmp/ci-entry-id.txt
+          echo "PASS: entry created with id=${ENTRY_ID}"
+
+      - name: E2E - retrieve entries and verify decryption
+        run: |
+          RESPONSE=$(curl -sf -b /tmp/ci-cookies.txt \
+            "http://localhost:${APP_PORT}/api/entries")
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          entries = json.load(sys.stdin)
+          assert len(entries) == 1, 'should have one entry'
+          e = entries[0]
+          assert e['name'] == 'GitHub', 'name should match'
+          assert e['login'] == 'user@example.com', 'login should match'
+          assert e['password'] == 'mys3cr3tP@ss', 'password should be decrypted correctly'
+          assert e['notes'] == 'Main account', 'notes should be decrypted correctly'
+          print('PASS: entry retrieved and decrypted correctly')
+          "
+
+      - name: E2E - update a password entry
+        run: |
+          CSRF=$(cat /tmp/ci-csrf.txt)
+          ENTRY_ID=$(cat /tmp/ci-entry-id.txt)
+
+          RESPONSE=$(curl -sf \
+            -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            -X PUT "http://localhost:${APP_PORT}/api/entries/${ENTRY_ID}" \
+            -H "Content-Type: application/json" \
+            -H "X-CSRF-Token: ${CSRF}" \
+            -d '{"name":"GitHub Updated","password":"newP@ssw0rd!"}')
+
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d.get('success') == True, 'update should succeed'
+          print('PASS: entry updated')
+          "
+
+          # Verify update
+          ENTRIES=$(curl -sf -b /tmp/ci-cookies.txt "http://localhost:${APP_PORT}/api/entries")
+          echo "Entries after update: ${ENTRIES}"
+          echo "${ENTRIES}" | python3 -c "
+          import sys, json
+          entries = json.load(sys.stdin)
+          e = entries[0]
+          assert e['name'] == 'GitHub Updated', 'name should be updated'
+          assert e['password'] == 'newP@ssw0rd!', 'password should be updated'
+          print('PASS: update verified')
+          "
+
+      - name: E2E - delete a password entry
+        run: |
+          CSRF=$(cat /tmp/ci-csrf.txt)
+          ENTRY_ID=$(cat /tmp/ci-entry-id.txt)
+
+          RESPONSE=$(curl -sf \
+            -b /tmp/ci-cookies.txt -c /tmp/ci-cookies.txt \
+            -X DELETE "http://localhost:${APP_PORT}/api/entries/${ENTRY_ID}" \
+            -H "X-CSRF-Token: ${CSRF}")
+
+          echo "Response: ${RESPONSE}"
+          echo "${RESPONSE}" | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin)
+          assert d.get('success') == True, 'delete should succeed'
+          print('PASS: entry deleted')
+          "
+
+          # Verify deletion
+          ENTRIES=$(curl -sf -b /tmp/ci-cookies.txt "http://localhost:${APP_PORT}/api/entries")
+          echo "Entries after delete: ${ENTRIES}"
+          echo "${ENTRIES}" | python3 -c "
+          import sys, json
+          entries = json.load(sys.stdin)
+          assert len(entries) == 0, 'entries should be empty after delete'
+          print('PASS: deletion verified')
+          "
+
+      - name: E2E - unauthenticated access to entries is blocked
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            "http://localhost:${APP_PORT}/api/entries")
+          echo "HTTP status: ${HTTP_CODE}"
+          [ "${HTTP_CODE}" = "401" ] && echo "PASS: unauthenticated access blocked" || (echo "FAIL: expected 401 got ${HTTP_CODE}" && exit 1)
+
+      - name: E2E - static assets are served
+        run: |
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${APP_PORT}/")
+          echo "HTTP status: ${HTTP_CODE}"
+          [ "${HTTP_CODE}" = "200" ] && echo "PASS: static assets served" || (echo "FAIL: expected 200 got ${HTTP_CODE}" && exit 1)
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs deposit-ci
+
+      - name: Stop and remove container
+        if: always()
+        run: docker rm -f deposit-ci
