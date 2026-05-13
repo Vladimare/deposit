@@ -107,7 +107,13 @@ app.use('/api/entries', entriesRouter);
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // SPA fallback — serve index.html for any unmatched route
-app.get('*', (_req, res) => {
+const spaLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.get('*', spaLimiter, (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
