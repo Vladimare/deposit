@@ -35,7 +35,15 @@ router.post('/login', (req: Request, res: Response) => {
 
   req.session.authenticated = true;
   req.session.encryptionKey = getDerivedKey(password).toString('hex');
-  res.json({ success: true });
+  // Explicitly save the session before responding so the authenticated state is
+  // guaranteed to be in the store before the client makes its next request.
+  req.session.save((err) => {
+    if (err) {
+      res.status(500).json({ error: 'Failed to persist session' });
+      return;
+    }
+    res.json({ success: true });
+  });
 });
 
 router.post('/logout', (req: Request, res: Response) => {
