@@ -138,17 +138,46 @@ function renderEntries(entries) {
     card.dataset.id = entry.id;
 
     const initial = (entry.name || '?')[0].toUpperCase();
-    card.innerHTML = `
-      <div class="entry-icon">${escapeHtml(initial)}</div>
-      <div class="entry-info">
-        <div class="entry-name">${escapeHtml(entry.name)}</div>
-        <div class="entry-meta">${escapeHtml(entry.login || entry.url || '')}</div>
-      </div>
-      <div class="entry-actions">
-        <button class="btn-icon edit-btn" title="Edit" data-id="${entry.id}">✏️</button>
-        <button class="btn-icon delete-btn" title="Delete" data-id="${entry.id}">🗑</button>
-      </div>
-    `;
+
+    const iconEl = document.createElement('div');
+    iconEl.className = 'entry-icon';
+    iconEl.textContent = initial;
+
+    const infoEl = document.createElement('div');
+    infoEl.className = 'entry-info';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'entry-name';
+    nameEl.textContent = entry.name || '';
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'entry-meta';
+    metaEl.textContent = entry.login || entry.url || '';
+
+    infoEl.appendChild(nameEl);
+    infoEl.appendChild(metaEl);
+
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'entry-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn-icon edit-btn';
+    editBtn.title = 'Edit';
+    editBtn.dataset.id = entry.id;
+    editBtn.textContent = '✏️';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'btn-icon delete-btn';
+    deleteBtn.title = 'Delete';
+    deleteBtn.dataset.id = entry.id;
+    deleteBtn.textContent = '🗑';
+
+    actionsEl.appendChild(editBtn);
+    actionsEl.appendChild(deleteBtn);
+
+    card.appendChild(iconEl);
+    card.appendChild(infoEl);
+    card.appendChild(actionsEl);
 
     card.addEventListener('click', (e) => {
       if (e.target.closest('.edit-btn')) { openEditModal(entry); return; }
@@ -250,8 +279,16 @@ function openViewModal(entry) {
   document.getElementById('view-name').textContent = entry.name;
 
   const urlEl = document.getElementById('view-url');
-  if (entry.url) {
-    urlEl.innerHTML = `<a href="${escapeHtml(entry.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(entry.url)}</a>`;
+  if (entry.url && isSafeUrl(entry.url)) {
+    const a = document.createElement('a');
+    a.href = entry.url;
+    a.textContent = entry.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    urlEl.innerHTML = '';
+    urlEl.appendChild(a);
+  } else if (entry.url) {
+    urlEl.textContent = entry.url;
   } else {
     urlEl.textContent = '—';
   }
@@ -333,8 +370,19 @@ document.addEventListener('keydown', (e) => {
 /* ── Helpers ── */
 function escapeHtml(str) {
   if (!str) return '';
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  const div = document.createElement('div');
+  div.appendChild(document.createTextNode(str));
+  return div.innerHTML;
+}
+
+/** Only allow http/https URLs to prevent javascript: XSS */
+function isSafeUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 /* ── Start ── */
