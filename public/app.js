@@ -99,6 +99,8 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
+    // Clear the password field before navigating away.
+    masterPasswordInput.value = '';
     // Navigate to '/' instead of calling loadEntries() directly.
     // A page navigation is guaranteed to commit the new connect.sid
     // cookie from this response before making any further requests,
