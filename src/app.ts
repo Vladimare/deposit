@@ -15,6 +15,9 @@ declare module 'express-session' {
   }
 }
 
+/** Session and CSRF cookie lifetime: 8 hours */
+const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 8;
+
 const app = express();
 
 app.use(express.json());
@@ -37,7 +40,7 @@ app.use(
       secure: process.env.NODE_ENV === 'production',
       httpOnly: true,
       sameSite: 'strict',
-      maxAge: 1000 * 60 * 60 * 8, // 8 hours
+      maxAge: SESSION_MAX_AGE_MS,
     },
   }),
 );
@@ -64,22 +67,57 @@ const apiLimiter = rateLimit({
 // ── CSRF protection ──────────────────────────────────────────────────────────
 
 /**
- * Attach a per-session CSRF token that the client must echo back in the
- * X-CSRF-Token header for every state-changing request.
+ * Parse a single cookie value from the Cookie request header.
+ * Avoids the need for a cookie-parser dependency.
  */
-function ensureCsrfToken(req: Request, _res: Response, next: NextFunction): void {
+function getCookieValue(cookieHeader: string | undefined, name: string): string | undefined {
+  if (!cookieHeader) return undefined;
+  const pair = cookieHeader.split(';').find((c) => c.trim().startsWith(`${name}=`));
+  if (!pair) return undefined;
+  return decodeURIComponent(pair.trim().slice(name.length + 1));
+}
+
+/**
+ * Attach a per-session CSRF token and expose it as a readable (non-httpOnly)
+ * "xsrf-token" cookie so the browser SPA can implement the double-submit
+ * cookie pattern without relying on the session cookie being present.
+ */
+function ensureCsrfToken(req: Request, res: Response, next: NextFunction): void {
   if (!req.session.csrfToken) {
     req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   }
+  // Set as a readable cookie for the double-submit CSRF pattern.
+  // httpOnly: false so JavaScript can read it; SameSite=Strict still prevents
+  // the cookie from being sent on cross-site requests.
+  res.cookie('xsrf-token', req.session.csrfToken, {
+    httpOnly: false,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: SESSION_MAX_AGE_MS,
+  });
   next();
 }
 
+/**
+ * Double-submit cookie CSRF check: the client must echo the value of the
+ * "xsrf-token" cookie back in the X-CSRF-Token request header.
+ * This check does not depend on the session cookie being present, which
+ * makes it robust against browsers that may not send HttpOnly cookies for
+ * IP-based origins (e.g. 127.0.0.1 in some Chrome configurations).
+ */
 function verifyCsrf(req: Request, res: Response, next: NextFunction): void {
   const METHOD_SAFE = ['GET', 'HEAD', 'OPTIONS'];
   if (METHOD_SAFE.includes(req.method)) { next(); return; }
 
-  const token = req.headers['x-csrf-token'];
-  if (!token || token !== req.session.csrfToken) {
+  const headerToken = req.headers['x-csrf-token'] as string | undefined;
+  const cookieToken = getCookieValue(req.headers.cookie, 'xsrf-token');
+
+  if (
+    !headerToken ||
+    !cookieToken ||
+    headerToken.length !== cookieToken.length ||
+    !crypto.timingSafeEqual(Buffer.from(headerToken), Buffer.from(cookieToken))
+  ) {
     res.status(403).json({ error: 'Invalid CSRF token' });
     return;
   }

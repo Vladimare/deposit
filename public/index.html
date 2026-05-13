@@ -13,6 +13,10 @@
         <h1>🔐 Deposit</h1>
         <p class="subtitle" id="login-subtitle">Enter your master password</p>
         <form id="login-form">
+          <!-- Hidden username field: required by Chrome's password manager for
+               proper autofill association; not used by this app (password-only). -->
+          <input type="text" id="username" name="username" autocomplete="username"
+                 class="sr-only" tabindex="-1" aria-hidden="true" value="deposit" readonly />
           <div class="field">
             <label for="master-password">Master Password</label>
             <input

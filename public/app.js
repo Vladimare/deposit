@@ -1,7 +1,6 @@
 /* ── State ── */
 let allEntries = [];
 let viewingEntry = null;
-let csrfToken = '';
 
 /* ── DOM refs ── */
 const loginScreen = document.getElementById('login-screen');
@@ -35,10 +34,19 @@ const viewDeleteBtn = document.getElementById('view-delete-btn');
 const viewTogglePassword = document.getElementById('view-toggle-password');
 
 /* ── API helpers ── */
+/** Read a cookie value by name from document.cookie. */
+function getCookie(name) {
+  const match = document.cookie.split(';').find((c) => c.trim().startsWith(name + '='));
+  return match ? decodeURIComponent(match.trim().slice(name.length + 1)) : '';
+}
+
 async function apiFetch(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...options.headers };
   if (options.method && options.method !== 'GET') {
-    headers['X-CSRF-Token'] = csrfToken;
+    // Double-submit cookie CSRF pattern: echo the xsrf-token cookie value back
+    // as a header so the server can verify same-origin intent without relying
+    // on the session cookie being present.
+    headers['X-CSRF-Token'] = getCookie('xsrf-token');
   }
   const res = await fetch(path, { ...options, headers });
   if (res.status === 401) {
@@ -50,9 +58,9 @@ async function apiFetch(path, options = {}) {
 
 /* ── Init ── */
 async function init() {
+  // Fetch status — this also sets the xsrf-token cookie used for CSRF protection
   const res = await fetch('/api/auth/status');
-  const { authenticated, initialized, csrfToken: token } = await res.json();
-  if (token) csrfToken = token;
+  const { authenticated, initialized } = await res.json();
 
   if (!initialized) {
     loginSubtitle.textContent = 'Choose a master password to protect your vault';
@@ -91,10 +99,9 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // Refresh CSRF token after session regeneration on login
-    const statusRes = await fetch('/api/auth/status');
-    const statusData = await statusRes.json();
-    if (statusData.csrfToken) csrfToken = statusData.csrfToken;
+    // Re-fetch status so the server can refresh the xsrf-token cookie for the
+    // newly authenticated session before making further API calls.
+    await fetch('/api/auth/status');
     masterPasswordInput.value = '';
     showAppScreen();
     await loadEntries();

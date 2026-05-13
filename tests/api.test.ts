@@ -17,24 +17,26 @@ async function getSession(): Promise<{ csrfToken: string; cookie: string }> {
   const res = await request(app).get('/api/auth/status');
   const csrfToken = res.body.csrfToken as string;
   const rawCookie = res.headers['set-cookie'];
-  const cookie = (Array.isArray(rawCookie) ? rawCookie[0] : rawCookie ?? '').split(';')[0];
+  // Capture ALL cookies (session + xsrf-token) so the Cookie header sent on
+  // subsequent requests includes both.
+  const cookies = Array.isArray(rawCookie) ? rawCookie : rawCookie ? [rawCookie] : [];
+  const cookie = cookies.map((c: string) => c.split(';')[0]).join('; ');
   return { csrfToken, cookie };
 }
 
 /** Helper: login and return { csrfToken, cookie } for subsequent requests. */
 async function login(password = MASTER_PW): Promise<{ csrfToken: string; cookie: string }> {
   const { csrfToken, cookie } = await getSession();
-  const res = await request(app)
+  await request(app)
     .post('/api/auth/login')
     .set('Cookie', cookie)
     .set('X-CSRF-Token', csrfToken)
     .send({ password });
-  // After login the session may be regenerated — use updated Set-Cookie if present
-  const rawCookie = res.headers['set-cookie'];
-  const newCookie = (Array.isArray(rawCookie) ? rawCookie[0] : rawCookie ?? '').split(';')[0] || cookie;
-  // Re-fetch CSRF token using the new session cookie
-  const statusRes = await request(app).get('/api/auth/status').set('Cookie', newCookie);
-  return { csrfToken: statusRes.body.csrfToken as string, cookie: newCookie };
+  // Session ID is unchanged after login (no session.regenerate() call).
+  // Re-use the original cookie (which already contains both connect.sid and
+  // xsrf-token) and re-fetch status to confirm the session is now authenticated.
+  const statusRes = await request(app).get('/api/auth/status').set('Cookie', cookie);
+  return { csrfToken: statusRes.body.csrfToken as string, cookie };
 }
 
 afterEach(() => {
