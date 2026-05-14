@@ -99,12 +99,12 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // The session was updated in-place on the server — the browser's existing
-    // connect.sid cookie is already valid for the authenticated session, so we
-    // can show the app and load entries without any page navigation or retries.
-    masterPasswordInput.value = '';
-    showAppScreen();
-    await loadEntries();
+    // The session was updated in-place (no session.regenerate) so the browser's
+    // existing connect.sid cookie already points to the authenticated session.
+    // Navigate to '/' so init() re-checks auth status and loads entries; this
+    // guarantees all pending cookie/response processing is complete before the
+    // next API call and is more reliable than calling loadEntries() directly.
+    window.location.href = '/';
   } else {
     const { error } = await res.json();
     loginError.textContent = error || 'Invalid password';
