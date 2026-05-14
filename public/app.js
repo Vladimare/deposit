@@ -15,6 +15,9 @@ const entriesList = document.getElementById('entries-list');
 const emptyState = document.getElementById('empty-state');
 
 const addBtn = document.getElementById('add-btn');
+const importBtn = document.getElementById('import-btn');
+const exportBtn = document.getElementById('export-btn');
+const importFileInput = document.getElementById('import-file');
 const logoutBtn = document.getElementById('logout-btn');
 
 const entryModal = document.getElementById('entry-modal');
@@ -25,6 +28,12 @@ const modalCancel = document.getElementById('modal-cancel');
 const entryError = document.getElementById('entry-error');
 const togglePassword = document.getElementById('toggle-password');
 const entryPasswordInput = document.getElementById('entry-password');
+const generatePasswordBtn = document.getElementById('generate-password-btn');
+const generatorLengthInput = document.getElementById('generator-length');
+const generatorLowercaseInput = document.getElementById('generator-lowercase');
+const generatorUppercaseInput = document.getElementById('generator-uppercase');
+const generatorNumbersInput = document.getElementById('generator-numbers');
+const generatorSymbolsInput = document.getElementById('generator-symbols');
 
 const viewModal = document.getElementById('view-modal');
 const viewClose = document.getElementById('view-close');
@@ -173,6 +182,13 @@ function renderEntries(entries) {
     const nameEl = document.createElement('div');
     nameEl.className = 'entry-name';
     nameEl.textContent = entry.name || '';
+    if (entry.duplicateAlert) {
+      const duplicateEl = document.createElement('span');
+      duplicateEl.className = 'duplicate-alert';
+      duplicateEl.textContent = entry.duplicateAlert;
+      duplicateEl.title = entry.duplicateHint || 'Duplicate detected';
+      nameEl.appendChild(duplicateEl);
+    }
 
     const metaEl = document.createElement('div');
     metaEl.className = 'entry-meta';
@@ -231,6 +247,27 @@ entryModal.addEventListener('click', (e) => { if (e.target === entryModal) close
 
 togglePassword.addEventListener('click', () => {
   entryPasswordInput.type = entryPasswordInput.type === 'password' ? 'text' : 'password';
+});
+
+generatePasswordBtn.addEventListener('click', async () => {
+  const res = await apiFetch('/api/entries/generate-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      length: Number(generatorLengthInput.value) || 20,
+      lowercase: generatorLowercaseInput.checked,
+      uppercase: generatorUppercaseInput.checked,
+      numbers: generatorNumbersInput.checked,
+      symbols: generatorSymbolsInput.checked,
+    }),
+  });
+  if (!res) return;
+  if (res.ok) {
+    const body = await res.json();
+    entryPasswordInput.value = body.password || '';
+  } else {
+    entryError.textContent = 'Could not generate password';
+    entryError.classList.remove('hidden');
+  }
 });
 
 function openAddModal() {
@@ -322,6 +359,9 @@ function openViewModal(entry) {
   document.getElementById('view-password').classList.add('hidden-password');
   document.getElementById('view-password-actual').textContent = entry.password;
   document.getElementById('view-notes').textContent = entry.notes || '—';
+  document.getElementById('view-alerts').textContent = entry.duplicateAlert
+    ? `${entry.duplicateAlert} ${entry.duplicateHint || 'Duplicate detected'}`
+    : '—';
 
   viewModal.classList.remove('hidden');
 }
@@ -378,6 +418,54 @@ async function confirmDelete(id) {
     await loadEntries();
   }
 }
+
+/* ── Import / export ── */
+importBtn.addEventListener('click', () => importFileInput.click());
+
+importFileInput.addEventListener('change', async () => {
+  const file = importFileInput.files && importFileInput.files[0];
+  if (!file) return;
+  const data = await file.text();
+  const res = await apiFetch('/api/entries/import', {
+    method: 'POST',
+    body: JSON.stringify({ data }),
+  });
+  importFileInput.value = '';
+  if (!res) return;
+  if (!res.ok) {
+    alert('Import failed. Please check CSV format.');
+    return;
+  }
+  const body = await res.json();
+  alert(`Imported ${body.imported} entries.`);
+  await loadEntries();
+});
+
+exportBtn.addEventListener('click', async () => {
+  const format = (prompt('Export format: generic, apple, or bitwarden', 'generic') || 'generic').toLowerCase();
+  if (!['generic', 'apple', 'bitwarden'].includes(format)) {
+    alert('Unsupported export format');
+    return;
+  }
+  const res = await fetch(`/api/entries/export?format=${encodeURIComponent(format)}`);
+  if (res.status === 401) {
+    showLoginScreen();
+    return;
+  }
+  if (!res.ok) {
+    alert('Export failed');
+    return;
+  }
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = `deposit-${format}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+});
 
 /* ── Keyboard shortcuts ── */
 document.addEventListener('keydown', (e) => {

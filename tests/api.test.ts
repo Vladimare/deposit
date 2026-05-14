@@ -177,6 +177,26 @@ describe('Entries CRUD (authenticated)', () => {
     expect(res.body[0]).toMatchObject({ name: 'Google', password: 'gpass', login: 'u@g.com' });
   });
 
+  it('GET /api/entries marks duplicate entries/passwords', async () => {
+    await request(app)
+      .post('/api/entries')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ name: 'GitHub', url: 'https://github.com', login: 'user', password: 'samepass', notes: '' });
+    await request(app)
+      .post('/api/entries')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ name: 'GitHub', url: 'https://github.com', login: 'user', password: 'samepass', notes: '' });
+
+    const res = await request(app).get('/api/entries').set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    expect(res.body[0].duplicateAlert).toBe('⚠');
+    expect(res.body[0].duplicateHint).toMatch(/Duplicate/);
+    expect(res.body[1].duplicateAlert).toBe('⚠');
+  });
+
   it('POST /api/entries returns 400 when name is missing', async () => {
     const res = await request(app)
       .post('/api/entries')
@@ -238,5 +258,65 @@ describe('Entries CRUD (authenticated)', () => {
       .set('Cookie', cookie)
       .set('X-CSRF-Token', csrfToken);
     expect(res.status).toBe(404);
+  });
+
+  it('POST /api/entries/generate-password creates password by selected options', async () => {
+    const res = await request(app)
+      .post('/api/entries/generate-password')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        length: 24,
+        lowercase: false,
+        uppercase: true,
+        numbers: true,
+        symbols: false,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.password).toMatch(/^[A-Z0-9]{24}$/);
+    expect(res.body.password).toMatch(/[A-Z]/);
+    expect(res.body.password).toMatch(/[0-9]/);
+  });
+
+  it('POST /api/entries/import imports Apple-compatible CSV', async () => {
+    const csv = [
+      'Title,URL,Username,Password,Notes,OTPAuth',
+      'GitHub,https://github.com,user@example.com,pass123,Personal account,',
+    ].join('\n');
+
+    const importRes = await request(app)
+      .post('/api/entries/import')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ data: csv });
+    expect(importRes.status).toBe(201);
+    expect(importRes.body.imported).toBe(1);
+
+    const entriesRes = await request(app).get('/api/entries').set('Cookie', cookie);
+    expect(entriesRes.status).toBe(200);
+    expect(entriesRes.body[0]).toMatchObject({
+      name: 'GitHub',
+      url: 'https://github.com',
+      login: 'user@example.com',
+      password: 'pass123',
+      notes: 'Personal account',
+    });
+  });
+
+  it('GET /api/entries/export returns Bitwarden-compatible CSV', async () => {
+    await request(app)
+      .post('/api/entries')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ name: 'GitHub', url: 'https://github.com', login: 'user', password: 'secret', notes: 'note' });
+
+    const exportRes = await request(app)
+      .get('/api/entries/export?format=bitwarden')
+      .set('Cookie', cookie);
+
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.text).toContain('folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp');
+    expect(exportRes.text).toContain('login,GitHub,note,,0,https://github.com,user,secret');
   });
 });

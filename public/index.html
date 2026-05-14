@@ -40,6 +40,9 @@
         <h1>🔐 Deposit</h1>
         <div class="header-actions">
           <button class="btn btn-sm btn-secondary" id="add-btn">+ Add Entry</button>
+          <button class="btn btn-sm btn-secondary" id="import-btn">Import</button>
+          <button class="btn btn-sm btn-secondary" id="export-btn">Export</button>
+          <input type="file" id="import-file" accept=".csv,text/csv" class="hidden" />
           <button class="btn btn-sm btn-ghost" id="logout-btn">Lock</button>
         </div>
       </header>
@@ -89,6 +92,15 @@
               <input type="password" id="entry-password" placeholder="Password" autocomplete="new-password" required />
               <button type="button" class="btn-icon" id="toggle-password" title="Show/hide password">👁</button>
             </div>
+            <div class="generator-controls">
+              <label for="generator-length">Length</label>
+              <input type="number" id="generator-length" min="4" max="128" value="20" />
+              <label><input type="checkbox" id="generator-lowercase" checked /> abc</label>
+              <label><input type="checkbox" id="generator-uppercase" checked /> ABC</label>
+              <label><input type="checkbox" id="generator-numbers" checked /> 123</label>
+              <label><input type="checkbox" id="generator-symbols" checked /> #$%</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="generate-password-btn">Generate</button>
+            </div>
           </div>
           <div class="field">
             <label for="entry-notes">Notes</label>
@@ -112,6 +124,7 @@
         </div>
         <dl class="entry-detail">
           <dt>Name</dt><dd id="view-name"></dd>
+          <dt>Alerts</dt><dd id="view-alerts">—</dd>
           <dt>URL</dt><dd id="view-url"></dd>
           <dt>Login</dt>
           <dd id="view-login-wrap">

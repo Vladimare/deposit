@@ -83,6 +83,22 @@ textarea { resize: vertical; font-family: inherit; }
 .password-input-wrap { position: relative; display: flex; align-items: center; }
 .password-input-wrap input { padding-right: 38px; }
 .password-input-wrap .btn-icon { position: absolute; right: 6px; }
+.generator-controls {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.generator-controls input[type="number"] { width: 72px; padding: 6px 8px; }
+.generator-controls label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.duplicate-alert {
+  color: #f59e0b;
+  margin-left: 6px;
+  font-size: 14px;
+}
 
 /* ── Buttons ── */
 .btn {
