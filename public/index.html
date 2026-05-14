@@ -47,6 +47,7 @@
             <option value="bitwarden">Bitwarden</option>
           </select>
           <button class="btn btn-sm btn-secondary" id="export-btn">Export</button>
+          <button class="btn btn-sm btn-secondary" id="change-password-btn">Change Master Password</button>
           <input type="file" id="import-file" accept=".csv,text/csv" class="hidden" />
           <button class="btn btn-sm btn-ghost" id="logout-btn">Lock</button>
         </div>
@@ -115,6 +116,31 @@
           <div class="modal-actions">
             <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
             <button type="submit" class="btn btn-primary" id="modal-save">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Change Master Password Modal -->
+    <div id="change-password-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <div class="modal-card change-password-modal-card">
+        <div class="modal-header">
+          <h2>Change Master Password</h2>
+          <button class="btn-icon" id="change-password-close" aria-label="Close">&times;</button>
+        </div>
+        <form id="change-password-form">
+          <div class="field">
+            <label for="current-master-password">Current Master Password <span class="required">*</span></label>
+            <input type="password" id="current-master-password" autocomplete="current-password" required />
+          </div>
+          <div class="field">
+            <label for="new-master-password">New Master Password <span class="required">*</span></label>
+            <input type="password" id="new-master-password" autocomplete="new-password" required />
+          </div>
+          <p class="error hidden" id="change-password-error"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="change-password-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="change-password-save">Update</button>
           </div>
         </form>
       </div>

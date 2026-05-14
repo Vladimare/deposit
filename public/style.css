@@ -243,6 +243,10 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 28px;
 }
 
+.change-password-modal-card {
+  max-width: 460px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
