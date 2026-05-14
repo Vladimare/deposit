@@ -11,6 +11,7 @@ A lightweight, self-hosted web-based password manager written in TypeScript. Des
 - **Copy to clipboard** — one-click copy for login and password
 - **Full CRUD** — add, view, edit, and delete password entries
 - **Custom password generator** — choose length and character sets (upper/lower/numbers/symbols)
+- **Master password rotation** — change your master password from the app header while keeping stored entries accessible
 - **Import / export CSV** — supports Apple Passwords, Bitwarden, and generic CSV formats
 - **Duplicate alerts** — duplicate entries/passwords are highlighted with ⚠ and a hint
 - **Search** — instant client-side filtering by name, URL, login, or notes

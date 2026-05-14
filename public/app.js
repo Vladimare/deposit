@@ -19,6 +19,7 @@ const importBtn = document.getElementById('import-btn');
 const exportBtn = document.getElementById('export-btn');
 const exportFormatSelect = document.getElementById('export-format');
 const importFileInput = document.getElementById('import-file');
+const changePasswordBtn = document.getElementById('change-password-btn');
 const logoutBtn = document.getElementById('logout-btn');
 
 const entryModal = document.getElementById('entry-modal');
@@ -42,6 +43,14 @@ const viewTitle = document.getElementById('view-title');
 const viewEditBtn = document.getElementById('view-edit-btn');
 const viewDeleteBtn = document.getElementById('view-delete-btn');
 const viewTogglePassword = document.getElementById('view-toggle-password');
+
+const changePasswordModal = document.getElementById('change-password-modal');
+const changePasswordForm = document.getElementById('change-password-form');
+const changePasswordClose = document.getElementById('change-password-close');
+const changePasswordCancel = document.getElementById('change-password-cancel');
+const changePasswordError = document.getElementById('change-password-error');
+const currentMasterPasswordInput = document.getElementById('current-master-password');
+const newMasterPasswordInput = document.getElementById('new-master-password');
 
 /* ── API helpers ── */
 /** Read a cookie value by name from document.cookie. */
@@ -144,6 +153,7 @@ loginForm.addEventListener('submit', async (e) => {
 logoutBtn.addEventListener('click', async () => {
   await apiFetch('/api/auth/logout', { method: 'POST' });
   allEntries = [];
+  closeChangePasswordModal();
   showLoginScreen();
   masterPasswordInput.focus();
 });
@@ -242,9 +252,15 @@ searchInput.addEventListener('input', () => {
 
 /* ── Add/Edit modal ── */
 addBtn.addEventListener('click', () => openAddModal());
+changePasswordBtn.addEventListener('click', () => openChangePasswordModal());
 modalClose.addEventListener('click', closeEntryModal);
 modalCancel.addEventListener('click', closeEntryModal);
 entryModal.addEventListener('click', (e) => { if (e.target === entryModal) closeEntryModal(); });
+changePasswordClose.addEventListener('click', closeChangePasswordModal);
+changePasswordCancel.addEventListener('click', closeChangePasswordModal);
+changePasswordModal.addEventListener('click', (e) => {
+  if (e.target === changePasswordModal) closeChangePasswordModal();
+});
 
 togglePassword.addEventListener('click', () => {
   entryPasswordInput.type = entryPasswordInput.type === 'password' ? 'text' : 'password';
@@ -298,6 +314,58 @@ function closeEntryModal() {
   entryModal.classList.add('hidden');
   entryForm.reset();
 }
+
+function openChangePasswordModal() {
+  changePasswordForm.reset();
+  changePasswordError.classList.add('hidden');
+  changePasswordModal.classList.remove('hidden');
+  currentMasterPasswordInput.focus();
+}
+
+function closeChangePasswordModal() {
+  changePasswordModal.classList.add('hidden');
+  changePasswordForm.reset();
+}
+
+changePasswordForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  changePasswordError.classList.add('hidden');
+
+  const currentPassword = currentMasterPasswordInput.value;
+  const newPassword = newMasterPasswordInput.value;
+
+  if (!currentPassword || !newPassword) {
+    changePasswordError.textContent = 'Current and new passwords are required';
+    changePasswordError.classList.remove('hidden');
+    return;
+  }
+
+  if (currentPassword === newPassword) {
+    changePasswordError.textContent = 'New password must be different';
+    changePasswordError.classList.remove('hidden');
+    return;
+  }
+
+  const res = await apiFetch('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!res) return;
+
+  if (res.ok) {
+    closeChangePasswordModal();
+    alert('Master password updated.');
+    return;
+  }
+
+  let errorMsg = 'Failed to change master password';
+  try {
+    const body = await res.json();
+    if (body && body.error) errorMsg = body.error;
+  } catch { /* ignore parse errors */ }
+  changePasswordError.textContent = errorMsg;
+  changePasswordError.classList.remove('hidden');
+});
 
 entryForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -472,6 +540,7 @@ exportBtn.addEventListener('click', async () => {
 /* ── Keyboard shortcuts ── */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!changePasswordModal.classList.contains('hidden')) { closeChangePasswordModal(); return; }
     if (!entryModal.classList.contains('hidden')) { closeEntryModal(); return; }
     if (!viewModal.classList.contains('hidden')) { closeViewModal(); return; }
   }
