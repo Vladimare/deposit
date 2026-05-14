@@ -97,7 +97,7 @@ function parseCsv(csvText: string): string[][] {
     i += 1;
   }
 
-  if (inQuotes) throw new Error('Malformed CSV input');
+  if (inQuotes) throw new Error('Unclosed quoted field in CSV input');
   if (field.length > 0 || row.length > 0) {
     row.push(field);
     rows.push(row);
@@ -128,7 +128,9 @@ function detectDuplicates(entries: EntryDecrypted[]): {
       normalizeForKey(entry.login),
     ].join('|');
     entryCounts.set(entryKey, (entryCounts.get(entryKey) ?? 0) + 1);
-    passwordCounts.set(entry.password, (passwordCounts.get(entry.password) ?? 0) + 1);
+    if (entry.password) {
+      passwordCounts.set(entry.password, (passwordCounts.get(entry.password) ?? 0) + 1);
+    }
   });
 
   const duplicateEntries = new Set<string>();
@@ -141,7 +143,7 @@ function detectDuplicates(entries: EntryDecrypted[]): {
       normalizeForKey(entry.login),
     ].join('|');
     if ((entryCounts.get(entryKey) ?? 0) > 1) duplicateEntries.add(entry.id);
-    if ((passwordCounts.get(entry.password) ?? 0) > 1) duplicatePasswords.add(entry.id);
+    if (entry.password && (passwordCounts.get(entry.password) ?? 0) > 1) duplicatePasswords.add(entry.id);
   });
 
   return { duplicateEntries, duplicatePasswords };
@@ -203,7 +205,8 @@ router.delete('/:id', requireAuth, (req: Request, res: Response) => {
 
 // GET /api/entries/export — export entries to CSV
 router.get('/export', requireAuth, (req: Request, res: Response) => {
-  const format = String(req.query.format ?? 'generic').toLowerCase();
+  const formatParam = req.query.format;
+  const format = (typeof formatParam === 'string' ? formatParam : 'generic').toLowerCase();
   const entries = getEntries(getKey(req));
 
   if (format === 'bitwarden') {

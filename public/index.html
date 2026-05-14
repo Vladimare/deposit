@@ -41,6 +41,11 @@
         <div class="header-actions">
           <button class="btn btn-sm btn-secondary" id="add-btn">+ Add Entry</button>
           <button class="btn btn-sm btn-secondary" id="import-btn">Import</button>
+          <select id="export-format" class="btn btn-sm btn-secondary">
+            <option value="generic">Generic CSV</option>
+            <option value="apple">Apple Passwords</option>
+            <option value="bitwarden">Bitwarden</option>
+          </select>
           <button class="btn btn-sm btn-secondary" id="export-btn">Export</button>
           <input type="file" id="import-file" accept=".csv,text/csv" class="hidden" />
           <button class="btn btn-sm btn-ghost" id="logout-btn">Lock</button>

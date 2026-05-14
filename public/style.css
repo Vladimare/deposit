@@ -65,6 +65,7 @@ input[type="password"],
 input[type="url"],
 input[type="search"],
 input[type="email"],
+select,
 textarea {
   background: var(--bg);
   border: 1px solid var(--border);

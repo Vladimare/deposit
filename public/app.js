@@ -17,6 +17,7 @@ const emptyState = document.getElementById('empty-state');
 const addBtn = document.getElementById('add-btn');
 const importBtn = document.getElementById('import-btn');
 const exportBtn = document.getElementById('export-btn');
+const exportFormatSelect = document.getElementById('export-format');
 const importFileInput = document.getElementById('import-file');
 const logoutBtn = document.getElementById('logout-btn');
 
@@ -442,7 +443,7 @@ importFileInput.addEventListener('change', async () => {
 });
 
 exportBtn.addEventListener('click', async () => {
-  const format = (prompt('Export format: generic, apple, or bitwarden', 'generic') || 'generic').toLowerCase();
+  const format = (exportFormatSelect.value || 'generic').toLowerCase();
   if (!['generic', 'apple', 'bitwarden'].includes(format)) {
     alert('Unsupported export format');
     return;
