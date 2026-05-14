@@ -10,7 +10,7 @@ app.use(express.urlencoded({ extended: false }));
 
 app.use("/entry", entryRouter);
 app.use("/", indexRouter);
-app.use(express.static('public'))
+app.use(express.static('public'));
 
 //app.use('/', require('./routes'));
 
