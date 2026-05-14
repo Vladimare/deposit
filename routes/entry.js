@@ -1,4 +1,4 @@
-/*const express = require("express");
+const express = require("express");
 const router = express.Router();
 
 const {
@@ -24,4 +24,4 @@ router.get("/search", (req, res) => {
   res.send(entries);
 });
 
-module.exports = router;*/
+module.exports = router;

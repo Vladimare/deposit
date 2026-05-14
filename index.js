@@ -5,12 +5,12 @@ const port = 3000;
 const entryRouter = require("./routes/entry");
 const indexRouter = require("./routes/index");
 
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+
 app.use("/entry", entryRouter);
 app.use("/", indexRouter);
 app.use(express.static('public'))
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
 
 //app.use('/', require('./routes'));
 
