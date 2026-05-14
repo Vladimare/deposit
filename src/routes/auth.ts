@@ -8,11 +8,11 @@ import {
 
 const router = Router();
 
-router.get('/status', (_req: Request, res: Response) => {
+router.get('/status', (req: Request, res: Response) => {
   res.json({
     initialized: isInitialized(),
-    authenticated: !!_req.session.authenticated,
-    csrfToken: _req.session.csrfToken,
+    authenticated: !!req.session.authenticated,
+    csrfToken: req.session.csrfToken,
   });
 });
 
