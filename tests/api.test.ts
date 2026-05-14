@@ -193,7 +193,7 @@ describe('Entries CRUD (authenticated)', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
     expect(res.body[0].duplicateAlert).toBe('⚠');
-    expect(res.body[0].duplicateHint).toMatch(/Duplicate/);
+    expect(res.body[0].duplicateHint).toBe('Duplicate entry details; Duplicate password');
     expect(res.body[1].duplicateAlert).toBe('⚠');
   });
 
@@ -277,6 +277,8 @@ describe('Entries CRUD (authenticated)', () => {
     expect(res.body.password).toMatch(/^[A-Z0-9]{24}$/);
     expect(res.body.password).toMatch(/[A-Z]/);
     expect(res.body.password).toMatch(/[0-9]/);
+    expect(res.body.password).not.toMatch(/[a-z]/);
+    expect(res.body.password).not.toMatch(/[!@#$%^&*()\-_=+\[\]{}<>?/|~]/);
   });
 
   it('POST /api/entries/import imports Apple-compatible CSV', async () => {
@@ -317,6 +319,26 @@ describe('Entries CRUD (authenticated)', () => {
 
     expect(exportRes.status).toBe(200);
     expect(exportRes.text).toContain('folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp');
-    expect(exportRes.text).toContain('login,GitHub,note,,0,https://github.com,user,secret');
+    expect(exportRes.text).toContain(',0,login,GitHub,note,,0,https://github.com,user,secret,');
+  });
+
+  it('GET /api/entries/export escapes CSV fields correctly', async () => {
+    await request(app)
+      .post('/api/entries')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        name: 'Comma, "Quote"',
+        url: 'https://example.com',
+        login: 'user',
+        password: 'secret',
+        notes: 'Line 1\nLine 2',
+      });
+
+    const exportRes = await request(app).get('/api/entries/export?format=generic').set('Cookie', cookie);
+
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.text).toContain('"Comma, ""Quote"""');
+    expect(exportRes.text).toContain('"Line 1\nLine 2"');
   });
 });
