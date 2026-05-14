@@ -121,6 +121,44 @@ describe('POST /api/auth/logout', () => {
   });
 });
 
+describe('POST /api/auth/change-password', () => {
+  it('changes master password and immediately keeps the session usable', async () => {
+    const { csrfToken, cookie } = await login();
+
+    const changeRes = await request(app)
+      .post('/api/auth/change-password')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ currentPassword: MASTER_PW, newPassword: 'new-master-password!' });
+    expect(changeRes.status).toBe(200);
+    expect(changeRes.body.success).toBe(true);
+
+    const createRes = await request(app)
+      .post('/api/entries')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ name: 'GitHub', password: 'secret' });
+    expect(createRes.status).toBe(201);
+
+    const wrongCurrentRes = await request(app)
+      .post('/api/auth/change-password')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ currentPassword: MASTER_PW, newPassword: 'another-new-password!' });
+    expect(wrongCurrentRes.status).toBe(401);
+  });
+
+  it('returns 401 when not authenticated', async () => {
+    const { csrfToken, cookie } = await getSession();
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Cookie', cookie)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ currentPassword: MASTER_PW, newPassword: 'new-master-password!' });
+    expect(res.status).toBe(401);
+  });
+});
+
 // ── Entries routes ────────────────────────────────────────────────────────────
 
 describe('Entries CRUD (unauthenticated)', () => {

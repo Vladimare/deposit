@@ -12,6 +12,7 @@ import {
   initializeVault,
   verifyPassword,
   getDerivedKey,
+  changeMasterPassword,
   getEntries,
   addEntry,
   updateEntry,
@@ -70,6 +71,37 @@ describe('storage', () => {
 
     it('throws when vault is not initialized', () => {
       expect(() => getDerivedKey(MASTER_PW)).toThrow('Vault not initialized');
+    });
+  });
+
+  describe('changeMasterPassword', () => {
+    it('changes password and keeps entries decryptable with the new key', () => {
+      initializeVault(MASTER_PW);
+      const oldKey = getDerivedKey(MASTER_PW);
+      addEntry(
+        { name: 'GitHub', url: 'https://github.com', login: 'user', password: 'secret', notes: 'note' },
+        oldKey,
+      );
+
+      expect(changeMasterPassword(MASTER_PW, 'new-master-password')).toBe(true);
+      expect(verifyPassword(MASTER_PW)).toBe(false);
+      expect(verifyPassword('new-master-password')).toBe(true);
+
+      const newKey = getDerivedKey('new-master-password');
+      const entries = getEntries(newKey);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        name: 'GitHub',
+        login: 'user',
+        password: 'secret',
+        notes: 'note',
+      });
+    });
+
+    it('returns false for wrong current password', () => {
+      initializeVault(MASTER_PW);
+      expect(changeMasterPassword('wrong-password', 'new-master-password')).toBe(false);
+      expect(verifyPassword(MASTER_PW)).toBe(true);
     });
   });
 
