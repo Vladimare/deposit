@@ -21,6 +21,8 @@ const exportFormatSelect = document.getElementById('export-format');
 const importFileInput = document.getElementById('import-file');
 const changePasswordBtn = document.getElementById('change-password-btn');
 const logoutBtn = document.getElementById('logout-btn');
+const menuToggleBtn = document.getElementById('menu-toggle');
+const appHeader = document.querySelector('.app-header');
 
 const entryModal = document.getElementById('entry-modal');
 const entryForm = document.getElementById('entry-form');
@@ -98,11 +100,13 @@ async function init() {
 function showLoginScreen() {
   loginScreen.classList.remove('hidden');
   appScreen.classList.add('hidden');
+  closeMobileMenu();
 }
 
 function showAppScreen() {
   loginScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
+  closeMobileMenu();
 }
 
 /* ── Login ── */
@@ -227,15 +231,75 @@ function renderEntries(entries) {
     actionsEl.appendChild(editBtn);
     actionsEl.appendChild(deleteBtn);
 
-    card.appendChild(iconEl);
-    card.appendChild(infoEl);
-    card.appendChild(actionsEl);
+    const cardMain = document.createElement('div');
+    cardMain.className = 'entry-card-main';
+    cardMain.appendChild(iconEl);
+    cardMain.appendChild(infoEl);
+    cardMain.appendChild(actionsEl);
+
+    const swipeDeleteBtn = document.createElement('button');
+    swipeDeleteBtn.className = 'entry-swipe-delete';
+    swipeDeleteBtn.type = 'button';
+    swipeDeleteBtn.dataset.id = entry.id;
+    swipeDeleteBtn.textContent = 'Delete';
+
+    card.appendChild(cardMain);
+    card.appendChild(swipeDeleteBtn);
+
+    let ignoreNextClick = false;
 
     card.addEventListener('click', (e) => {
+      if (ignoreNextClick) {
+        ignoreNextClick = false;
+        return;
+      }
+      if (e.target.closest('.entry-swipe-delete')) { confirmDelete(entry.id); return; }
       if (e.target.closest('.edit-btn')) { openEditModal(entry); return; }
       if (e.target.closest('.delete-btn')) { confirmDelete(entry.id); return; }
+      if (card.classList.contains('swiped')) {
+        card.classList.remove('swiped');
+        return;
+      }
       openViewModal(entry);
     });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchEndX = 0;
+    let hasHorizontalSwipe = false;
+
+    card.addEventListener('touchstart', (e) => {
+      const touch = e.changedTouches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      touchEndX = touchStartX;
+      hasHorizontalSwipe = false;
+    }, { passive: true });
+
+    card.addEventListener('touchmove', (e) => {
+      const touch = e.changedTouches[0];
+      touchEndX = touch.clientX;
+      const deltaX = touchEndX - touchStartX;
+      const deltaY = touch.clientY - touchStartY;
+      if (Math.abs(deltaX) > 12 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        hasHorizontalSwipe = true;
+      }
+    }, { passive: true });
+
+    card.addEventListener('touchend', () => {
+      if (!hasHorizontalSwipe) return;
+      const deltaX = touchEndX - touchStartX;
+      if (deltaX < -50) {
+        entriesList.querySelectorAll('.entry-card.swiped').forEach((el) => {
+          if (el !== card) el.classList.remove('swiped');
+        });
+        card.classList.add('swiped');
+        ignoreNextClick = true;
+      } else if (deltaX > 30) {
+        card.classList.remove('swiped');
+        ignoreNextClick = true;
+      }
+    }, { passive: true });
 
     entriesList.appendChild(card);
   });
@@ -261,6 +325,40 @@ changePasswordClose.addEventListener('click', closeChangePasswordModal);
 changePasswordCancel.addEventListener('click', closeChangePasswordModal);
 changePasswordModal.addEventListener('click', (e) => {
   if (e.target === changePasswordModal) closeChangePasswordModal();
+});
+
+function closeMobileMenu() {
+  appHeader.classList.remove('mobile-menu-open');
+  menuToggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleMobileMenu() {
+  const opening = !appHeader.classList.contains('mobile-menu-open');
+  appHeader.classList.toggle('mobile-menu-open', opening);
+  menuToggleBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+}
+
+menuToggleBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleMobileMenu();
+});
+
+document.addEventListener('click', (e) => {
+  if (window.matchMedia('(max-width: 768px)').matches && !e.target.closest('.app-header')) {
+    closeMobileMenu();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (!window.matchMedia('(max-width: 768px)').matches) {
+    closeMobileMenu();
+  }
+});
+
+[addBtn, importBtn, exportBtn, changePasswordBtn, logoutBtn].forEach((el) => {
+  el.addEventListener('click', () => {
+    if (window.matchMedia('(max-width: 768px)').matches) closeMobileMenu();
+  });
 });
 
 togglePassword.addEventListener('click', () => {
