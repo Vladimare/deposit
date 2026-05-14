@@ -10,10 +10,14 @@ services:
     environment:
       # Set a long random string to sign session cookies
       SESSION_SECRET: "change-me-to-a-long-random-secret"
+      NODE_ENV: production
+      # Set to "true" only when the app is served over HTTPS (e.g. behind a
+      # TLS-terminating reverse proxy).  Leave as "false" (or unset) for plain
+      # HTTP so that browsers accept the session cookie.
+      COOKIE_SECURE: "false"
       # Optional: set MASTER_PASSWORD to initialize the vault automatically on first run.
       # If not set, the first password entered in the UI becomes the master password.
       # MASTER_PASSWORD: "your-master-password"
-      NODE_ENV: production
 
 volumes:
   deposit-data:
