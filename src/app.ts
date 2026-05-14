@@ -31,6 +31,12 @@ if (!sessionSecret && process.env.NODE_ENV !== 'test') {
   );
 }
 
+// Use COOKIE_SECURE=true only when the app is served over HTTPS.
+// Setting NODE_ENV=production while running plain HTTP (e.g. in a local Docker
+// container) would make cookies Secure-only, causing browsers to silently drop
+// them and breaking session persistence.
+const cookieSecure = process.env.COOKIE_SECURE === 'true';
+
 app.use(
   session({
     secret: sessionSecret ?? 'deposit-dev-secret-change-in-production',
@@ -38,7 +44,7 @@ app.use(
     rolling: true,
     saveUninitialized: false,
     cookie: {
-      secure: process.env.NODE_ENV === 'production',
+      secure: cookieSecure,
       httpOnly: true,
       sameSite: 'strict',
       maxAge: SESSION_MAX_AGE_MS,
@@ -93,7 +99,7 @@ function ensureCsrfToken(req: Request, res: Response, next: NextFunction): void 
   res.cookie('xsrf-token', req.session.csrfToken, {
     httpOnly: false,
     sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
+    secure: cookieSecure,
     maxAge: SESSION_MAX_AGE_MS,
   });
   next();
