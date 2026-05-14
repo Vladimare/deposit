@@ -8,6 +8,7 @@ A lightweight, self-hosted web-based password manager written in TypeScript. Des
 - **AES-256-GCM encryption** — all passwords and notes are encrypted at rest using AES-256-GCM; only decrypted in-memory after authentication
 - **File-based storage** — no database needed; the vault is a single JSON file
 - **Clean web UI** — modern single-page app; works in any browser
+- **Mobile-friendly controls** — compact hamburger header menu and swipe-left delete action for entries on touch devices
 - **Copy to clipboard** — one-click copy for login and password
 - **Full CRUD** — add, view, edit, and delete password entries
 - **Custom password generator** — choose length and character sets (upper/lower/numbers/symbols)

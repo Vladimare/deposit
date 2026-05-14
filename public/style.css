@@ -169,6 +169,7 @@ textarea { resize: vertical; font-family: inherit; }
 
 .app-header h1 { font-size: 1.25rem; }
 .header-actions { display: flex; gap: 8px; }
+.menu-toggle { display: none; }
 
 /* ── Main content ── */
 .app-main { max-width: 800px; margin: 0 auto; padding: 24px 16px; }
@@ -184,13 +185,21 @@ textarea { resize: vertical; font-family: inherit; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+}
+
+.entry-card-main {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 14px 18px;
   transition: border-color 0.2s, background 0.2s;
+  width: 100%;
 }
-.entry-card:hover { border-color: var(--primary); background: var(--surface2); }
+.entry-card:hover { border-color: var(--primary); }
+.entry-card:hover .entry-card-main { background: var(--surface2); }
 
 .entry-icon {
   background: var(--primary);
@@ -212,6 +221,10 @@ textarea { resize: vertical; font-family: inherit; }
 
 .entry-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
 .entry-card:hover .entry-actions { opacity: 1; }
+
+.entry-swipe-delete {
+  display: none;
+}
 
 .empty-state {
   color: var(--text-muted);
@@ -267,3 +280,62 @@ textarea { resize: vertical; font-family: inherit; }
 .entry-detail .notes { white-space: pre-wrap; display: block; }
 
 .hidden-password { letter-spacing: 2px; }
+
+@media (max-width: 768px) {
+  .app-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    font-size: 22px;
+  }
+
+  .header-actions {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 4px;
+  }
+
+  .app-header.mobile-menu-open .header-actions {
+    display: flex;
+  }
+
+  .header-actions .btn,
+  .header-actions select {
+    width: 100%;
+  }
+
+  .entry-actions {
+    display: none;
+  }
+
+  .entry-swipe-delete {
+    display: inline-flex;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 88px;
+    border: none;
+    background: var(--danger);
+    color: #fff;
+    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .entry-card-main {
+    transition: transform 0.2s ease;
+    background: var(--surface);
+  }
+
+  .entry-card.swiped .entry-card-main {
+    transform: translateX(-88px);
+  }
+}
