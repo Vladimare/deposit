@@ -16,6 +16,8 @@ const GENERATOR_SETS = {
   numbers: '0123456789',
   symbols: '!@#$%^&*()-_=+[]{}<>?/|~',
 };
+const MIN_PASSWORD_LENGTH = 4;
+const MAX_PASSWORD_LENGTH = 128;
 
 function requireAuth(req: Request, res: Response, next: NextFunction): void {
   if (!req.session.authenticated || !req.session.encryptionKey) {
@@ -49,6 +51,8 @@ function parseCsv(csvText: string): string[][] {
   let field = '';
   let i = 0;
   let inQuotes = false;
+  let line = 1;
+  let col = 1;
 
   while (i < csvText.length) {
     const char = csvText[i];
@@ -58,21 +62,25 @@ function parseCsv(csvText: string): string[][] {
       if (char === '"' && next === '"') {
         field += '"';
         i += 2;
+        col += 2;
         continue;
       }
       if (char === '"') {
         inQuotes = false;
         i += 1;
+        col += 1;
         continue;
       }
       field += char;
       i += 1;
+      col += 1;
       continue;
     }
 
     if (char === '"') {
       inQuotes = true;
       i += 1;
+      col += 1;
       continue;
     }
 
@@ -80,6 +88,7 @@ function parseCsv(csvText: string): string[][] {
       row.push(field);
       field = '';
       i += 1;
+      col += 1;
       continue;
     }
 
@@ -90,14 +99,17 @@ function parseCsv(csvText: string): string[][] {
       field = '';
       if (char === '\r' && next === '\n') i += 2;
       else i += 1;
+      line += 1;
+      col = 1;
       continue;
     }
 
     field += char;
     i += 1;
+    col += 1;
   }
 
-  if (inQuotes) throw new Error('Unclosed quoted field in CSV input');
+  if (inQuotes) throw new Error(`Unclosed quoted field detected at line ${line}, column ${col}`);
   if (field.length > 0 || row.length > 0) {
     row.push(field);
     rows.push(row);
@@ -254,8 +266,9 @@ router.post('/import', requireAuth, (req: Request, res: Response) => {
   let rows: string[][];
   try {
     rows = parseCsv(data);
-  } catch {
-    res.status(400).json({ error: 'Invalid CSV format' });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Invalid CSV format';
+    res.status(400).json({ error: message });
     return;
   }
 
@@ -300,21 +313,24 @@ router.post('/import', requireAuth, (req: Request, res: Response) => {
 
 // POST /api/entries/generate-password — secure customizable generator
 router.post('/generate-password', requireAuth, (req: Request, res: Response) => {
-  const {
-    length = 20,
-    lowercase = true,
-    uppercase = true,
-    numbers = true,
-    symbols = true,
-  } = req.body as {
-    length?: number;
-    lowercase?: boolean;
-    uppercase?: boolean;
-    numbers?: boolean;
-    symbols?: boolean;
-  };
+  const payload = (typeof req.body === 'object' && req.body !== null && !Array.isArray(req.body))
+    ? req.body as Record<string, unknown>
+    : {};
+  const lengthRaw = payload.length;
+  const lowercaseRaw = payload.lowercase;
+  const uppercaseRaw = payload.uppercase;
+  const numbersRaw = payload.numbers;
+  const symbolsRaw = payload.symbols;
 
-  const clampedLength = Math.max(4, Math.min(128, Number(length)));
+  const length = typeof lengthRaw === 'number' || typeof lengthRaw === 'string'
+    ? Number(lengthRaw)
+    : 20;
+  const lowercase = typeof lowercaseRaw === 'boolean' ? lowercaseRaw : true;
+  const uppercase = typeof uppercaseRaw === 'boolean' ? uppercaseRaw : true;
+  const numbers = typeof numbersRaw === 'boolean' ? numbersRaw : true;
+  const symbols = typeof symbolsRaw === 'boolean' ? symbolsRaw : true;
+
+  const clampedLength = Math.max(MIN_PASSWORD_LENGTH, Math.min(MAX_PASSWORD_LENGTH, Number(length)));
   const enabledSets = [
     lowercase ? GENERATOR_SETS.lowercase : '',
     uppercase ? GENERATOR_SETS.uppercase : '',

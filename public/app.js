@@ -434,7 +434,12 @@ importFileInput.addEventListener('change', async () => {
   importFileInput.value = '';
   if (!res) return;
   if (!res.ok) {
-    alert('Import failed. Please check CSV format.');
+    let errorMsg = 'Import failed. Please check CSV format.';
+    try {
+      const body = await res.json();
+      if (body && body.error) errorMsg = body.error;
+    } catch { /* ignore parse errors */ }
+    alert(errorMsg);
     return;
   }
   const body = await res.json();
@@ -444,10 +449,6 @@ importFileInput.addEventListener('change', async () => {
 
 exportBtn.addEventListener('click', async () => {
   const format = (exportFormatSelect.value || 'generic').toLowerCase();
-  if (!['generic', 'apple', 'bitwarden'].includes(format)) {
-    alert('Unsupported export format');
-    return;
-  }
   const res = await fetch(`/api/entries/export?format=${encodeURIComponent(format)}`);
   if (res.status === 401) {
     showLoginScreen();
