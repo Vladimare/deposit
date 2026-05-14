@@ -152,6 +152,7 @@ textarea { resize: vertical; font-family: inherit; }
 .btn-copy.copied { color: var(--success); border-color: var(--success); }
 
 .error { color: var(--danger); font-size: 13px; margin-top: 4px; }
+.success { color: var(--success); font-size: 13px; margin-top: 4px; }
 
 /* ── App header ── */
 .app-header {
