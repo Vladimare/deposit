@@ -339,12 +339,6 @@ changePasswordForm.addEventListener('submit', async (e) => {
   const currentPassword = currentMasterPasswordInput.value;
   const newPassword = newMasterPasswordInput.value;
 
-  if (!currentPassword || !newPassword) {
-    changePasswordError.textContent = 'Current and new passwords are required';
-    changePasswordError.classList.remove('hidden');
-    return;
-  }
-
   if (currentPassword === newPassword) {
     changePasswordError.textContent = 'New password must be different from the current password';
     changePasswordError.classList.remove('hidden');
