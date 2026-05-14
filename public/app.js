@@ -99,13 +99,12 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // The login POST response includes a refreshed Set-Cookie: connect.sid
-    // (because rolling:true is set on the server) so the browser's cookie jar
-    // is up-to-date before any further fetch() calls are made.
-    // Show the app directly without navigating — no need for a page reload.
-    masterPasswordInput.value = '';
-    showAppScreen();
-    await loadEntries();
+    // The session was updated in-place (no session.regenerate) so the browser's
+    // existing connect.sid cookie already points to the authenticated session.
+    // Navigate to '/' so init() re-checks auth status and loads entries; this
+    // guarantees all pending cookie/response processing is complete before the
+    // next API call and is more reliable than calling loadEntries() directly.
+    window.location.href = '/';
   } else {
     const { error } = await res.json();
     loginError.textContent = error || 'Invalid password';
