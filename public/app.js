@@ -1,6 +1,9 @@
 /* ── State ── */
 let allEntries = [];
 let viewingEntry = null;
+const SWIPE_DETECT_THRESHOLD = 12;
+const SWIPE_LEFT_OPEN_THRESHOLD = -50;
+const SWIPE_RIGHT_CLOSE_THRESHOLD = 30;
 
 /* ── DOM refs ── */
 const loginScreen = document.getElementById('login-screen');
@@ -246,13 +249,7 @@ function renderEntries(entries) {
     card.appendChild(cardMain);
     card.appendChild(swipeDeleteBtn);
 
-    let ignoreNextClick = false;
-
     card.addEventListener('click', (e) => {
-      if (ignoreNextClick) {
-        ignoreNextClick = false;
-        return;
-      }
       if (e.target.closest('.entry-swipe-delete')) { confirmDelete(entry.id); return; }
       if (e.target.closest('.edit-btn')) { openEditModal(entry); return; }
       if (e.target.closest('.delete-btn')) { confirmDelete(entry.id); return; }
@@ -274,30 +271,30 @@ function renderEntries(entries) {
       touchStartY = touch.clientY;
       touchEndX = touchStartX;
       hasHorizontalSwipe = false;
-    }, { passive: true });
+    }, { passive: false });
 
     card.addEventListener('touchmove', (e) => {
       const touch = e.changedTouches[0];
       touchEndX = touch.clientX;
       const deltaX = touchEndX - touchStartX;
       const deltaY = touch.clientY - touchStartY;
-      if (Math.abs(deltaX) > 12 && Math.abs(deltaX) > Math.abs(deltaY)) {
+      if (Math.abs(deltaX) > SWIPE_DETECT_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY)) {
         hasHorizontalSwipe = true;
+        if (e.cancelable) e.preventDefault();
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    card.addEventListener('touchend', () => {
+    card.addEventListener('touchend', (e) => {
       if (!hasHorizontalSwipe) return;
       const deltaX = touchEndX - touchStartX;
-      if (deltaX < -50) {
+      if (e.cancelable) e.preventDefault();
+      if (deltaX < SWIPE_LEFT_OPEN_THRESHOLD) {
         entriesList.querySelectorAll('.entry-card.swiped').forEach((el) => {
           if (el !== card) el.classList.remove('swiped');
         });
         card.classList.add('swiped');
-        ignoreNextClick = true;
-      } else if (deltaX > 30) {
+      } else if (deltaX > SWIPE_RIGHT_CLOSE_THRESHOLD) {
         card.classList.remove('swiped');
-        ignoreNextClick = true;
       }
     }, { passive: true });
 
