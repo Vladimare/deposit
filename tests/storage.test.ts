@@ -103,6 +103,26 @@ describe('storage', () => {
       expect(changeMasterPassword('wrong-password', 'new-master-password')).toBe(false);
       expect(verifyPassword(MASTER_PW)).toBe(true);
     });
+
+    it('re-encrypts multiple entries', () => {
+      initializeVault(MASTER_PW);
+      const oldKey = getDerivedKey(MASTER_PW);
+      addEntry({ name: 'A', url: '', login: 'a', password: 'pa', notes: 'na' }, oldKey);
+      addEntry({ name: 'B', url: '', login: 'b', password: 'pb', notes: 'nb' }, oldKey);
+
+      expect(changeMasterPassword(MASTER_PW, 'new-master-password')).toBe(true);
+
+      const newKey = getDerivedKey('new-master-password');
+      const entries = getEntries(newKey);
+      expect(entries).toHaveLength(2);
+      expect(entries.map((entry) => entry.name)).toEqual(['A', 'B']);
+      expect(entries.map((entry) => entry.password)).toEqual(['pa', 'pb']);
+      expect(entries.map((entry) => entry.notes)).toEqual(['na', 'nb']);
+    });
+
+    it('returns false when vault is not initialized', () => {
+      expect(changeMasterPassword(MASTER_PW, 'new-master-password')).toBe(false);
+    });
   });
 
   describe('CRUD entries', () => {

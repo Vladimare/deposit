@@ -74,8 +74,13 @@ router.post('/change-password', (req: Request, res: Response) => {
     return;
   }
 
-  if (!changeMasterPassword(currentPassword, newPassword)) {
-    res.status(401).json({ error: 'Invalid current password' });
+  try {
+    if (!changeMasterPassword(currentPassword, newPassword)) {
+      res.status(401).json({ error: 'Invalid current password' });
+      return;
+    }
+  } catch {
+    res.status(500).json({ error: 'Failed to change master password' });
     return;
   }
 
