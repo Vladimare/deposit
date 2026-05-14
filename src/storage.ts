@@ -89,11 +89,18 @@ export function changeMasterPassword(currentPassword: string, newPassword: strin
   const newHashSalt = generateSalt();
   const newKey = deriveKey(newPassword, newSalt);
 
-  vault.entries = vault.entries.map((entry) => ({
-    ...entry,
-    passwordEnc: encrypt(decrypt(entry.passwordEnc, oldKey), newKey),
-    notesEnc: encrypt(decrypt(entry.notesEnc, oldKey), newKey),
-  }));
+  let reencryptedEntries: EntryStored[];
+  try {
+    reencryptedEntries = vault.entries.map((entry) => ({
+      ...entry,
+      passwordEnc: encrypt(decrypt(entry.passwordEnc, oldKey), newKey),
+      notesEnc: encrypt(decrypt(entry.notesEnc, oldKey), newKey),
+    }));
+  } catch {
+    throw new Error('Failed to re-encrypt vault entries');
+  }
+
+  vault.entries = reencryptedEntries;
   vault.salt = newSalt.toString('hex');
   vault.hashSalt = newHashSalt.toString('hex');
   vault.passwordHash = hashPassword(newPassword, newHashSalt);
