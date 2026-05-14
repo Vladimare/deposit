@@ -339,6 +339,12 @@ changePasswordForm.addEventListener('submit', async (e) => {
   const currentPassword = currentMasterPasswordInput.value;
   const newPassword = newMasterPasswordInput.value;
 
+  if (newPassword.length < 8) {
+    changePasswordError.textContent = 'New password must be at least 8 characters long';
+    changePasswordError.classList.remove('hidden');
+    return;
+  }
+
   if (currentPassword === newPassword) {
     changePasswordError.textContent = 'New password must be different from the current password';
     changePasswordError.classList.remove('hidden');
@@ -355,7 +361,7 @@ changePasswordForm.addEventListener('submit', async (e) => {
     changePasswordForm.reset();
     changePasswordSuccess.textContent = 'Master password updated.';
     changePasswordSuccess.classList.remove('hidden');
-    currentMasterPasswordInput.focus();
+    changePasswordClose.focus();
     return;
   }
 
