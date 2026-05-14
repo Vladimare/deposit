@@ -35,6 +35,7 @@ app.use(
   session({
     secret: sessionSecret ?? 'deposit-dev-secret-change-in-production',
     resave: false,
+    rolling: true,
     saveUninitialized: false,
     cookie: {
       secure: process.env.NODE_ENV === 'production',
