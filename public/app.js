@@ -49,6 +49,7 @@ const changePasswordForm = document.getElementById('change-password-form');
 const changePasswordClose = document.getElementById('change-password-close');
 const changePasswordCancel = document.getElementById('change-password-cancel');
 const changePasswordError = document.getElementById('change-password-error');
+const changePasswordSuccess = document.getElementById('change-password-success');
 const currentMasterPasswordInput = document.getElementById('current-master-password');
 const newMasterPasswordInput = document.getElementById('new-master-password');
 
@@ -318,6 +319,7 @@ function closeEntryModal() {
 function openChangePasswordModal() {
   changePasswordForm.reset();
   changePasswordError.classList.add('hidden');
+  changePasswordSuccess.classList.add('hidden');
   changePasswordModal.classList.remove('hidden');
   currentMasterPasswordInput.focus();
 }
@@ -325,11 +327,14 @@ function openChangePasswordModal() {
 function closeChangePasswordModal() {
   changePasswordModal.classList.add('hidden');
   changePasswordForm.reset();
+  changePasswordError.classList.add('hidden');
+  changePasswordSuccess.classList.add('hidden');
 }
 
 changePasswordForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   changePasswordError.classList.add('hidden');
+  changePasswordSuccess.classList.add('hidden');
 
   const currentPassword = currentMasterPasswordInput.value;
   const newPassword = newMasterPasswordInput.value;
@@ -341,7 +346,7 @@ changePasswordForm.addEventListener('submit', async (e) => {
   }
 
   if (currentPassword === newPassword) {
-    changePasswordError.textContent = 'New password must be different';
+    changePasswordError.textContent = 'New password must be different from the current password';
     changePasswordError.classList.remove('hidden');
     return;
   }
@@ -353,8 +358,10 @@ changePasswordForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    closeChangePasswordModal();
-    alert('Master password updated.');
+    changePasswordForm.reset();
+    changePasswordSuccess.textContent = 'Master password updated.';
+    changePasswordSuccess.classList.remove('hidden');
+    currentMasterPasswordInput.focus();
     return;
   }
 
