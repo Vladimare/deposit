@@ -74,6 +74,33 @@ export function verifyPassword(masterPassword: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
+export function changeMasterPassword(currentPassword: string, newPassword: string): boolean {
+  const vault = readVault();
+  if (!vault) return false;
+
+  const hashSalt = Buffer.from(vault.hashSalt, 'hex');
+  const currentHash = hashPassword(currentPassword, hashSalt);
+  const a = Buffer.from(currentHash, 'hex');
+  const b = Buffer.from(vault.passwordHash, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+
+  const oldKey = deriveKey(currentPassword, Buffer.from(vault.salt, 'hex'));
+  const newSalt = generateSalt();
+  const newHashSalt = generateSalt();
+  const newKey = deriveKey(newPassword, newSalt);
+
+  vault.entries = vault.entries.map((entry) => ({
+    ...entry,
+    passwordEnc: encrypt(decrypt(entry.passwordEnc, oldKey), newKey),
+    notesEnc: encrypt(decrypt(entry.notesEnc, oldKey), newKey),
+  }));
+  vault.salt = newSalt.toString('hex');
+  vault.hashSalt = newHashSalt.toString('hex');
+  vault.passwordHash = hashPassword(newPassword, newHashSalt);
+  writeVault(vault);
+  return true;
+}
+
 export function getDerivedKey(masterPassword: string): Buffer {
   const vault = readVault();
   if (!vault) throw new Error('Vault not initialized');
