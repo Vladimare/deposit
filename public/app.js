@@ -99,15 +99,12 @@ loginForm.addEventListener('submit', async (e) => {
   if (!res) return;
 
   if (res.ok) {
-    // Clear the password field before navigating away.
+    // The session was updated in-place on the server — the browser's existing
+    // connect.sid cookie is already valid for the authenticated session, so we
+    // can show the app and load entries without any page navigation or retries.
     masterPasswordInput.value = '';
-    // Navigate to '/' instead of calling loadEntries() directly.
-    // A page navigation is guaranteed to commit the new connect.sid
-    // cookie from this response before making any further requests,
-    // eliminating the race condition where Chrome dispatches the next
-    // fetch before the Set-Cookie header is fully processed.
-    // init() will detect the authenticated session and load entries.
-    window.location.href = '/';
+    showAppScreen();
+    await loadEntries();
   } else {
     const { error } = await res.json();
     loginError.textContent = error || 'Invalid password';

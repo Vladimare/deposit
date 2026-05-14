@@ -33,31 +33,21 @@ router.post('/login', (req: Request, res: Response) => {
     return;
   }
 
-  const encryptionKey = getDerivedKey(password).toString('hex');
-  // Preserve the CSRF token so the browser's existing xsrf-token cookie
-  // stays valid after the session is regenerated.
-  const csrfToken = req.session.csrfToken;
-
-  // Regenerate the session on every successful login.  This prevents session
-  // fixation attacks AND guarantees the login response sends
-  // Set-Cookie: connect.sid=<new-id> so the browser's session cookie is
-  // updated to point at the newly authenticated session.  Without this, some
-  // browsers may not send the pre-login connect.sid on the very next request.
-  req.session.regenerate((regenErr) => {
-    if (regenErr) {
-      res.status(500).json({ error: 'Failed to create session' });
+  // Update the existing session in-place rather than regenerating it.
+  // Regenerating creates a new session ID and requires the browser to commit
+  // a new Set-Cookie header before the next request — a race that Chrome
+  // loses when fetch() and the next API call happen in rapid succession.
+  // The existing connect.sid cookie is already in the browser's jar, so
+  // keeping the same session ID means subsequent requests are authenticated
+  // without any cookie timing dependency.
+  req.session.authenticated = true;
+  req.session.encryptionKey = getDerivedKey(password).toString('hex');
+  req.session.save((saveErr) => {
+    if (saveErr) {
+      res.status(500).json({ error: 'Failed to persist session' });
       return;
     }
-    req.session.authenticated = true;
-    req.session.encryptionKey = encryptionKey;
-    req.session.csrfToken = csrfToken;
-    req.session.save((saveErr) => {
-      if (saveErr) {
-        res.status(500).json({ error: 'Failed to persist session' });
-        return;
-      }
-      res.json({ success: true });
-    });
+    res.json({ success: true });
   });
 });
 
