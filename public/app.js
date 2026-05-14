@@ -271,7 +271,7 @@ function renderEntries(entries) {
       touchStartY = touch.clientY;
       touchEndX = touchStartX;
       hasHorizontalSwipe = false;
-    }, { passive: false });
+    }, { passive: true });
 
     card.addEventListener('touchmove', (e) => {
       const touch = e.changedTouches[0];
@@ -296,7 +296,7 @@ function renderEntries(entries) {
       } else if (deltaX > SWIPE_RIGHT_CLOSE_THRESHOLD) {
         card.classList.remove('swiped');
       }
-    }, { passive: true });
+    }, { passive: false });
 
     entriesList.appendChild(card);
   });
