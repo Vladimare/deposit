@@ -26,34 +26,15 @@ async function getSession(): Promise<{ csrfToken: string; cookie: string }> {
 
 /** Helper: login and return { csrfToken, cookie } for subsequent requests. */
 async function login(password = MASTER_PW): Promise<{ csrfToken: string; cookie: string }> {
-  const { csrfToken, cookie: initialCookie } = await getSession();
-  const loginRes = await request(app)
+  const { csrfToken, cookie } = await getSession();
+  await request(app)
     .post('/api/auth/login')
-    .set('Cookie', initialCookie)
+    .set('Cookie', cookie)
     .set('X-CSRF-Token', csrfToken)
     .send({ password });
-
-  // session.regenerate() gives the login response a new connect.sid.
-  // Merge new cookies from the login response over the pre-login cookies so
-  // subsequent requests use the authenticated session ID.
-  const rawSet = loginRes.headers['set-cookie'];
-  const newCookies: string[] = Array.isArray(rawSet) ? rawSet : rawSet ? [rawSet] : [];
-
-  const cookieMap = new Map<string, string>();
-  initialCookie.split('; ').forEach((pair) => {
-    const eq = pair.indexOf('=');
-    if (eq > -1) cookieMap.set(pair.slice(0, eq), pair.slice(eq + 1));
-  });
-  newCookies.forEach((header) => {
-    const nameVal = header.split(';')[0].trim();
-    const eq = nameVal.indexOf('=');
-    if (eq > -1) cookieMap.set(nameVal.slice(0, eq), nameVal.slice(eq + 1));
-  });
-
-  const mergedCookie = Array.from(cookieMap.entries())
-    .map(([k, v]) => `${k}=${v}`)
-    .join('; ');
-  return { csrfToken, cookie: mergedCookie };
+  // The session is updated in-place (no session.regenerate), so the same
+  // connect.sid cookie is still valid for the now-authenticated session.
+  return { csrfToken, cookie };
 }
 
 afterEach(() => {
