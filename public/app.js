@@ -91,12 +91,23 @@ loginForm.addEventListener('submit', async (e) => {
   loginError.classList.add('hidden');
   const password = masterPasswordInput.value;
 
-  const res = await apiFetch('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ password }),
-  });
-
-  if (!res) return;
+  // Use fetch() directly (not apiFetch) so that a 401 "wrong password"
+  // response is shown as an error instead of being silently intercepted.
+  let res;
+  try {
+    res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': getCookie('xsrf-token'),
+      },
+      body: JSON.stringify({ password }),
+    });
+  } catch {
+    loginError.textContent = 'Network error — please try again.';
+    loginError.classList.remove('hidden');
+    return;
+  }
 
   if (res.ok) {
     // The session was updated in-place (no session.regenerate) so the browser's
@@ -108,8 +119,12 @@ loginForm.addEventListener('submit', async (e) => {
     showAppScreen();
     await loadEntries();
   } else {
-    const { error } = await res.json();
-    loginError.textContent = error || 'Invalid password';
+    let errorMsg = 'Invalid password';
+    try {
+      const body = await res.json();
+      errorMsg = body.error || errorMsg;
+    } catch { /* ignore parse errors */ }
+    loginError.textContent = errorMsg;
     loginError.classList.remove('hidden');
     masterPasswordInput.focus();
   }
