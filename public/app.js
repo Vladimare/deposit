@@ -515,7 +515,6 @@ viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeVi
 function openViewModal(entry) {
   viewingEntry = entry;
   viewTitle.textContent = entry.name;
-  document.getElementById('view-name').textContent = entry.name;
 
   const urlEl = document.getElementById('view-url');
   if (entry.url && isSafeUrl(entry.url)) {
@@ -537,9 +536,6 @@ function openViewModal(entry) {
   document.getElementById('view-password').classList.add('hidden-password');
   document.getElementById('view-password-actual').textContent = entry.password;
   document.getElementById('view-notes').textContent = entry.notes || '—';
-  document.getElementById('view-alerts').textContent = entry.duplicateAlert
-    ? `${entry.duplicateAlert} ${entry.duplicateHint || 'Duplicate detected'}`
-    : '—';
 
   viewModal.classList.remove('hidden');
 }
