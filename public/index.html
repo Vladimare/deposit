@@ -38,9 +38,9 @@
     <div id="app-screen" class="screen hidden">
       <header class="app-header">
         <h1>🔐 Deposit</h1>
+        <button class="btn btn-sm btn-secondary" id="add-btn">+ Add Entry</button>
         <button class="btn-icon menu-toggle" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
         <div class="header-actions">
-          <button class="btn btn-sm btn-secondary" id="add-btn">+ Add Entry</button>
           <button class="btn btn-sm btn-secondary" id="import-btn">Import</button>
           <select id="export-format" class="btn btn-sm btn-secondary">
             <option value="generic">Generic CSV</option>
@@ -174,8 +174,8 @@
           <dt>Notes</dt><dd id="view-notes" class="notes"></dd>
         </dl>
         <div class="modal-actions">
-          <button class="btn btn-secondary" id="view-edit-btn">Edit</button>
-          <button class="btn btn-danger" id="view-delete-btn">Delete</button>
+          <button class="btn btn-secondary" id="view-close-btn">Close</button>
+          <button class="btn btn-primary" id="view-edit-btn">Edit</button>
         </div>
       </div>
     </div>

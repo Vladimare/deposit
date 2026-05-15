@@ -44,9 +44,9 @@ const generatorSymbolsInput = document.getElementById('generator-symbols');
 
 const viewModal = document.getElementById('view-modal');
 const viewClose = document.getElementById('view-close');
+const viewCloseBtn = document.getElementById('view-close-btn');
 const viewTitle = document.getElementById('view-title');
 const viewEditBtn = document.getElementById('view-edit-btn');
-const viewDeleteBtn = document.getElementById('view-delete-btn');
 const viewTogglePassword = document.getElementById('view-toggle-password');
 
 const changePasswordModal = document.getElementById('change-password-modal');
@@ -503,6 +503,7 @@ entryForm.addEventListener('submit', async (e) => {
 
 /* ── View modal ── */
 viewClose.addEventListener('click', closeViewModal);
+viewCloseBtn.addEventListener('click', closeViewModal);
 viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeViewModal(); });
 
 function openViewModal(entry) {
@@ -556,10 +557,6 @@ viewTogglePassword.addEventListener('click', () => {
 
 viewEditBtn.addEventListener('click', () => {
   if (viewingEntry) openEditModal(viewingEntry);
-});
-
-viewDeleteBtn.addEventListener('click', () => {
-  if (viewingEntry) confirmDelete(viewingEntry.id);
 });
 
 /* ── Copy buttons ── */
