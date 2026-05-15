@@ -271,10 +271,7 @@ textarea { resize: vertical; font-family: inherit; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
-.modal-mobile-save {
-  display: none;
-}
-
+.modal-mobile-save,
 #view-edit-mobile-btn {
   display: none;
 }
