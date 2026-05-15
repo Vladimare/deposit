@@ -384,8 +384,7 @@ generatePasswordBtn.addEventListener('click', async () => {
 
 function openAddModal() {
   modalTitle.textContent = 'Add Entry';
-  entryModal.classList.remove('edit-mode');
-  modalSaveMobile.classList.add('hidden');
+  setEntryModalEditMode(false);
   entryForm.reset();
   document.getElementById('entry-id').value = '';
   entryError.classList.add('hidden');
@@ -395,8 +394,7 @@ function openAddModal() {
 
 function openEditModal(entry) {
   modalTitle.textContent = 'Edit Entry';
-  entryModal.classList.add('edit-mode');
-  modalSaveMobile.classList.remove('hidden');
+  setEntryModalEditMode(true);
   document.getElementById('entry-id').value = entry.id;
   document.getElementById('entry-name').value = entry.name || '';
   document.getElementById('entry-url').value = entry.url || '';
@@ -410,10 +408,14 @@ function openEditModal(entry) {
 }
 
 function closeEntryModal() {
-  entryModal.classList.remove('edit-mode');
-  modalSaveMobile.classList.add('hidden');
+  setEntryModalEditMode(false);
   entryModal.classList.add('hidden');
   entryForm.reset();
+}
+
+function setEntryModalEditMode(isEditMode) {
+  entryModal.classList.toggle('edit-mode', isEditMode);
+  modalSaveMobile.classList.toggle('hidden', !isEditMode);
 }
 
 function openChangePasswordModal() {
