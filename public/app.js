@@ -31,7 +31,7 @@ const entryModal = document.getElementById('entry-modal');
 const entryForm = document.getElementById('entry-form');
 const modalTitle = document.getElementById('modal-title');
 const modalClose = document.getElementById('modal-close');
-const modalCancel = document.getElementById('modal-cancel');
+const modalSaveMobile = document.getElementById('modal-save-mobile');
 const entryError = document.getElementById('entry-error');
 const togglePassword = document.getElementById('toggle-password');
 const entryPasswordInput = document.getElementById('entry-password');
@@ -44,9 +44,9 @@ const generatorSymbolsInput = document.getElementById('generator-symbols');
 
 const viewModal = document.getElementById('view-modal');
 const viewClose = document.getElementById('view-close');
-const viewCloseBtn = document.getElementById('view-close-btn');
 const viewTitle = document.getElementById('view-title');
 const viewEditBtn = document.getElementById('view-edit-btn');
+const viewEditMobileBtn = document.getElementById('view-edit-mobile-btn');
 const viewTogglePassword = document.getElementById('view-toggle-password');
 
 const changePasswordModal = document.getElementById('change-password-modal');
@@ -316,7 +316,6 @@ searchInput.addEventListener('input', () => {
 addBtn.addEventListener('click', () => openAddModal());
 changePasswordBtn.addEventListener('click', () => openChangePasswordModal());
 modalClose.addEventListener('click', closeEntryModal);
-modalCancel.addEventListener('click', closeEntryModal);
 entryModal.addEventListener('click', (e) => { if (e.target === entryModal) closeEntryModal(); });
 changePasswordClose.addEventListener('click', closeChangePasswordModal);
 changePasswordCancel.addEventListener('click', closeChangePasswordModal);
@@ -385,6 +384,8 @@ generatePasswordBtn.addEventListener('click', async () => {
 
 function openAddModal() {
   modalTitle.textContent = 'Add Entry';
+  entryModal.classList.remove('edit-mode');
+  modalSaveMobile.classList.add('hidden');
   entryForm.reset();
   document.getElementById('entry-id').value = '';
   entryError.classList.add('hidden');
@@ -394,6 +395,8 @@ function openAddModal() {
 
 function openEditModal(entry) {
   modalTitle.textContent = 'Edit Entry';
+  entryModal.classList.add('edit-mode');
+  modalSaveMobile.classList.remove('hidden');
   document.getElementById('entry-id').value = entry.id;
   document.getElementById('entry-name').value = entry.name || '';
   document.getElementById('entry-url').value = entry.url || '';
@@ -407,6 +410,8 @@ function openEditModal(entry) {
 }
 
 function closeEntryModal() {
+  entryModal.classList.remove('edit-mode');
+  modalSaveMobile.classList.add('hidden');
   entryModal.classList.add('hidden');
   entryForm.reset();
 }
@@ -503,7 +508,6 @@ entryForm.addEventListener('submit', async (e) => {
 
 /* ── View modal ── */
 viewClose.addEventListener('click', closeViewModal);
-viewCloseBtn.addEventListener('click', closeViewModal);
 viewModal.addEventListener('click', (e) => { if (e.target === viewModal) closeViewModal(); });
 
 function openViewModal(entry) {
@@ -556,6 +560,10 @@ viewTogglePassword.addEventListener('click', () => {
 });
 
 viewEditBtn.addEventListener('click', () => {
+  if (viewingEntry) openEditModal(viewingEntry);
+});
+
+viewEditMobileBtn.addEventListener('click', () => {
   if (viewingEntry) openEditModal(viewingEntry);
 });
 

@@ -74,11 +74,12 @@
 
     <!-- Add / Edit Modal -->
     <div id="entry-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 id="modal-title">Add Entry</h2>
-          <button class="btn-icon" id="modal-close" aria-label="Close">&times;</button>
-        </div>
+        <div class="modal-card">
+          <div class="modal-header entry-modal-header">
+            <button type="submit" form="entry-form" class="modal-mobile-save hidden" id="modal-save-mobile">Save</button>
+            <h2 id="modal-title">Add Entry</h2>
+            <button class="btn-icon" id="modal-close" aria-label="Close">&times;</button>
+          </div>
         <form id="entry-form">
           <input type="hidden" id="entry-id" />
           <div class="field">
@@ -115,7 +116,6 @@
           </div>
           <p class="error hidden" id="entry-error"></p>
           <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
             <button type="submit" class="btn btn-primary" id="modal-save">Save</button>
           </div>
         </form>
@@ -150,11 +150,12 @@
 
     <!-- View Entry Modal -->
     <div id="view-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card">
-        <div class="modal-header">
-          <h2 id="view-title">Entry</h2>
-          <button class="btn-icon" id="view-close" aria-label="Close">&times;</button>
-        </div>
+        <div class="modal-card">
+          <div class="modal-header view-modal-header">
+            <button class="btn-icon" id="view-edit-mobile-btn" aria-label="Edit" title="Edit">✏️</button>
+            <h2 id="view-title">Entry</h2>
+            <button class="btn-icon" id="view-close" aria-label="Close">&times;</button>
+          </div>
         <dl class="entry-detail">
           <dt>Name</dt><dd id="view-name"></dd>
           <dt>Alerts</dt><dd id="view-alerts">—</dd>
@@ -174,7 +175,6 @@
           <dt>Notes</dt><dd id="view-notes" class="notes"></dd>
         </dl>
         <div class="modal-actions">
-          <button class="btn btn-secondary" id="view-close-btn">Close</button>
           <button class="btn btn-primary" id="view-edit-btn">Edit</button>
         </div>
       </div>
