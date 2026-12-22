@@ -5,12 +5,13 @@ import session from 'express-session';
 import path from 'path';
 import authRouter from './routes/auth';
 import entriesRouter from './routes/entries';
-import { isInitialized, initializeVault } from './storage';
+import { isInitialized, initializeVault, VaultStorageError } from './storage';
 
 declare module 'express-session' {
   interface SessionData {
     authenticated: boolean;
     encryptionKey: string;
+    vaultGeneration: string;
     csrfToken: string;
   }
 }
@@ -161,6 +162,15 @@ const spaLimiter = rateLimit({
 });
 app.get('*', spaLimiter, (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+});
+
+// Storage faults are reported without leaking vault content or filesystem paths.
+app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (!(error instanceof VaultStorageError)) {
+    next(error);
+    return;
+  }
+  res.status(503).json({ error: 'Vault storage unavailable. Check server storage; keep the existing vault intact.' });
 });
 
 export default app;

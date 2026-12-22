@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import {
   getEntries,
@@ -7,6 +7,7 @@ import {
   deleteEntry,
   EntryDecrypted,
 } from '../storage';
+import { requireAuth } from '../session';
 
 const router = Router();
 
@@ -18,14 +19,6 @@ const GENERATOR_SETS = {
 };
 const MIN_PASSWORD_LENGTH = 4;
 const MAX_PASSWORD_LENGTH = 128;
-
-function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  if (!req.session.authenticated || !req.session.encryptionKey) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-  next();
-}
 
 function getKey(req: Request): Buffer {
   return Buffer.from(req.session.encryptionKey!, 'hex');

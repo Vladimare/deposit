@@ -31,26 +31,109 @@ interface Vault {
 
 const DATA_FILE = process.env.DATA_FILE ?? path.join(process.cwd(), 'data', 'vault.json');
 
+/** Storage faults must never be mistaken for a missing, uninitialized vault. */
+export class VaultStorageError extends Error {
+  constructor() {
+    super('Vault storage is unavailable or invalid');
+    this.name = 'VaultStorageError';
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isHex(value: unknown, length?: number): value is string {
+  return typeof value === 'string' && value.length % 2 === 0 &&
+    (length === undefined || value.length === length) && /^[0-9a-f]*$/i.test(value);
+}
+
+function isEncrypted(value: unknown): value is Encrypted {
+  return isRecord(value) && isHex(value.iv, 24) && isHex(value.tag, 32) && isHex(value.data);
+}
+
+function isVault(value: unknown): value is Vault {
+  if (!isRecord(value) || !isHex(value.salt, 64) || !isHex(value.hashSalt, 64) ||
+      !isHex(value.passwordHash, 128) || !Array.isArray(value.entries)) return false;
+  const ids = new Set<string>();
+  return value.entries.every((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || ids.has(entry.id) ||
+        typeof entry.name !== 'string' || typeof entry.url !== 'string' ||
+        typeof entry.login !== 'string' || !isEncrypted(entry.passwordEnc) ||
+        !isEncrypted(entry.notesEnc)) return false;
+    ids.add(entry.id);
+    return true;
+  });
+}
+
 function readVault(): Vault | null {
   try {
-    if (!fs.existsSync(DATA_FILE)) return null;
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')) as Vault;
+    // Only an absent path is first-run state. Reject special files and symlinks
+    // (an atomic rename over a symlink would replace the link, not its target).
+    if (!fs.lstatSync(DATA_FILE).isFile()) throw new VaultStorageError();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new VaultStorageError();
+  }
+
+  try {
+    const contents = fs.readFileSync(DATA_FILE, 'utf8');
+    const value: unknown = JSON.parse(contents);
+    if (!isVault(value)) throw new VaultStorageError();
+    return value;
   } catch {
-    return null;
+    throw new VaultStorageError();
   }
 }
 
 function writeVault(vault: Vault): void {
+  if (!isVault(vault)) throw new VaultStorageError();
   const dir = path.dirname(DATA_FILE);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(vault, null, 2), 'utf8');
+  const temp = path.join(dir, `.${path.basename(DATA_FILE)}.${crypto.randomUUID()}.tmp`);
+  let fd: number | undefined;
+  let created = false;
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fd = fs.openSync(temp, 'wx', 0o600);
+    created = true;
+    fs.writeFileSync(fd, JSON.stringify(vault, null, 2), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    // Same-directory rename is atomic: until it succeeds, the old vault is intact.
+    fs.renameSync(temp, DATA_FILE);
+    created = false;
+    if (process.platform !== 'win32') {
+      const dirFd = fs.openSync(dir, 'r');
+      try {
+        fs.fsyncSync(dirFd);
+      } finally {
+        fs.closeSync(dirFd);
+      }
+    }
+  } catch {
+    throw new VaultStorageError();
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch { /* preserve the original storage error */ }
+    }
+    if (created) {
+      try { fs.unlinkSync(temp); } catch { /* a failed cleanup must not mask the storage error */ }
+    }
+  }
+}
+
+/** The encryption salt changes on every initialization and master-password rotation. */
+export function getVaultGeneration(): string | null {
+  return readVault()?.salt ?? null;
 }
 
 export function isInitialized(): boolean {
-  return readVault() !== null;
+  return getVaultGeneration() !== null;
 }
 
 export function initializeVault(masterPassword: string): void {
+  if (readVault() !== null) throw new VaultStorageError();
   const salt = generateSalt();
   const hashSalt = generateSalt();
   const vault: Vault = {
