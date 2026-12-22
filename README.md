@@ -59,7 +59,11 @@ Open `http://localhost:3000` in your browser.
 1. On first run the vault is initialised with the master password. A random PBKDF2 salt is generated to derive an AES-256 key from the password. A separate salt + hash is stored for login verification.
 2. When you log in, the server verifies the password using a constant-time PBKDF2 hash comparison, then stores the derived AES-256 key in your server-side session.
 3. All password and notes fields are encrypted with AES-256-GCM (unique IV per entry). Only the encryption key travels to the server; the plaintext never touches disk.
-4. Sessions expire after 8 hours. Clicking **Lock** destroys the session immediately.
+4. Sessions expire after 8 hours of inactivity. Clicking **Lock** destroys the session immediately. Changing the master password invalidates other sessions; unlock them again using the new password.
+
+## Vault durability
+
+Use a single Deposit server process per vault file; DATA_FILE must refer to a regular file or a not-yet-created file, not a symlink. Updates are written to a private temporary file in the same directory, synchronized to disk, then atomically renamed into place. On Unix the directory is also synchronized. Invalid JSON, invalid vault structure or read failures are treated as storage errors rather than a request to create a new vault. Keep independent backups of the vault and store them securely; atomic replacement is not a backup. Stop the server before restoring a backup. A backup still requires the master password that was in use when it was created.
 
 ## Development
 

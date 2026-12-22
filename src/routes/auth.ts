@@ -5,14 +5,18 @@ import {
   verifyPassword,
   getDerivedKey,
   changeMasterPassword,
+  getVaultGeneration,
+  VaultStorageError,
 } from '../storage';
+import { isCurrentSession, requireAuth } from '../session';
 
 const router = Router();
 
 router.get('/status', (req: Request, res: Response) => {
+  const generation = getVaultGeneration();
   res.json({
-    initialized: isInitialized(),
-    authenticated: !!req.session.authenticated,
+    initialized: generation !== null,
+    authenticated: isCurrentSession(req, generation),
     csrfToken: req.session.csrfToken,
   });
 });
@@ -43,6 +47,7 @@ router.post('/login', (req: Request, res: Response) => {
   // without any cookie timing dependency.
   req.session.authenticated = true;
   req.session.encryptionKey = getDerivedKey(password).toString('hex');
+  req.session.vaultGeneration = getVaultGeneration()!;
   req.session.save((saveErr) => {
     if (saveErr) {
       res.status(500).json({ error: 'Failed to persist session' });
@@ -58,12 +63,7 @@ router.post('/logout', (req: Request, res: Response) => {
   });
 });
 
-router.post('/change-password', (req: Request, res: Response) => {
-  if (!req.session.authenticated || !req.session.encryptionKey) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-
+router.post('/change-password', requireAuth, (req: Request, res: Response) => {
   const { currentPassword, newPassword } = req.body as {
     currentPassword?: string;
     newPassword?: string;
@@ -79,12 +79,14 @@ router.post('/change-password', (req: Request, res: Response) => {
       res.status(401).json({ error: 'Invalid current password' });
       return;
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof VaultStorageError) throw error;
     res.status(500).json({ error: 'Failed to change master password' });
     return;
   }
 
   req.session.encryptionKey = getDerivedKey(newPassword).toString('hex');
+  req.session.vaultGeneration = getVaultGeneration()!;
   req.session.save((saveErr) => {
     if (saveErr) {
       res.status(500).json({ error: 'Failed to persist session' });

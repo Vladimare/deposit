@@ -85,6 +85,14 @@ async function apiFetch(path, options = {}) {
 async function init() {
   // Fetch status — this also sets the xsrf-token cookie used for CSRF protection
   const res = await fetch('/api/auth/status');
+  if (!res.ok) {
+    showLoginScreen();
+    loginSubtitle.textContent = 'Vault unavailable';
+    loginError.textContent = 'Could not read vault status. Check the server and reload this page.';
+    loginError.classList.remove('hidden');
+    loginForm.querySelector('button[type="submit"]').disabled = true;
+    return;
+  }
   const { authenticated, initialized } = await res.json();
 
   if (!initialized) {
@@ -101,6 +109,17 @@ async function init() {
 
 /* ── Screen helpers ── */
 function showLoginScreen() {
+  // A 401 after password rotation is also a lock. Discard the cached vault
+  // and any secret held in a modal, rather than merely hiding the screen.
+  allEntries = [];
+  closeEntryModal();
+  closeViewModal();
+  closeChangePasswordModal();
+  for (const id of ['view-title', 'view-url', 'view-login', 'view-password',
+    'view-password-actual', 'view-notes']) {
+    document.getElementById(id).textContent = '';
+  }
+  renderEntries([]);
   loginScreen.classList.remove('hidden');
   appScreen.classList.add('hidden');
   closeMobileMenu();
@@ -170,6 +189,12 @@ logoutBtn.addEventListener('click', async () => {
 async function loadEntries() {
   const res = await apiFetch('/api/entries');
   if (!res) return;
+  if (!res.ok) {
+    showLoginScreen();
+    loginError.textContent = 'Could not read the vault. Check the server and unlock again.';
+    loginError.classList.remove('hidden');
+    return;
+  }
   allEntries = await res.json();
   renderEntries(allEntries);
 }
